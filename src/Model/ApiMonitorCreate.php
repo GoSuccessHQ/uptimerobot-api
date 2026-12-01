@@ -86,7 +86,7 @@ final readonly class ApiMonitorCreate implements MonitorCreate
          */
         public PostValueType|Undefined $postValueType = Undefined::Value,
         /**
-         * Custom HTTP headers to be sent in the request. Must be sent as JSON object with key-value pairs. The serialized JSON must not exceed 3000 characters
+         * Custom HTTP headers to be sent in the request. Must be sent as JSON object with key-value pairs. The serialized JSON must not exceed 3000 characters. Header names may only contain ASCII letters, digits and !#$%&'*+-.^_`|~, and values must not contain control characters other than a horizontal tab
          *
          * @var array<array-key, string>|Undefined
          */
