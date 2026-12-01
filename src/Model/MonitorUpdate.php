@@ -68,7 +68,7 @@ final readonly class MonitorUpdate implements RequestModel
          */
         public array|Undefined $assignedAlertContacts = Undefined::Value,
         /**
-         * The headers the check sends. Replaces all current headers; an empty array removes them (verified live). The serialized JSON must not exceed 3000 characters.
+         * The headers the check sends. Replaces all current headers; an empty array removes them (verified live). The serialized JSON must not exceed 3000 characters. Header names may only contain ASCII letters, digits and !#$%&'*+-.^_`|~, and values must not contain control characters other than a horizontal tab.
          *
          * @var array<array-key, string>|Undefined
          */

@@ -884,7 +884,7 @@ return [
         'UpdateMonitorDto.customHttpHeaders' => [
             'type' => 'object',
             'additionalProperties' => ['type' => 'string'],
-            'description' => 'The headers the check sends. Replaces all current headers; an empty array removes them (verified live). The serialized JSON must not exceed 3000 characters.',
+            'description' => 'The headers the check sends. Replaces all current headers; an empty array removes them (verified live). The serialized JSON must not exceed 3000 characters. Header names may only contain ASCII letters, digits and !#$%&\'*+-.^_`|~, and values must not contain control characters other than a horizontal tab.',
         ],
         'UpdateMonitorDto.customFields' => [
             'type' => 'object',
