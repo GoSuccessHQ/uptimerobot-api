@@ -1237,7 +1237,10 @@ return [
         'CreatePsPDto.password' => ['type' => 'string', 'description' => 'A password visitors must enter, at most 255 characters. Responses only report isPasswordSet.'],
         'UpdatePspDto.password' => ['type' => 'string', 'description' => 'A password visitors must enter, at most 255 characters. Responses only report isPasswordSet.'],
         // Verified live: "nope" is rejected with "gaCode must match
-        // /G-[A-Z0-9]{10}/ regular expression".
+        // /G-[A-Z0-9]{10}/ regular expression", an unanchored pattern. Since
+        // December 7, 2026 the specification anchors it as ^G-[A-Z0-9]{10}$ (not
+        // verified live), which is what the description says: the whole value,
+        // not a part of it that matches.
         'CreatePsPDto.gaCode' => ['type' => 'string', 'description' => 'The Google Analytics measurement ID, "G-" and 10 upper-case letters or digits; for a page with a custom domain only.'],
         'UpdatePspDto.gaCode' => ['type' => 'string', 'description' => 'The Google Analytics measurement ID, "G-" and 10 upper-case letters or digits; for a page with a custom domain only.'],
         'UpdatePspDto.pinnedAnnouncementId' => ['type' => 'number', 'description' => 'The announcement to pin to the page, presumably what AnnouncementResource::pin() sets as well (not verified live).'],
