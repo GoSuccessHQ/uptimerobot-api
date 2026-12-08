@@ -6824,8 +6824,7 @@
                                                 "exclusiveMinimum": false
                                             },
                                             "name": {
-                                                "type": "string",
-                                                "minLength": 3
+                                                "type": "string"
                                             },
                                             "interval": {
                                                 "type": "string",
@@ -8953,8 +8952,7 @@
                                     "exclusiveMinimum": false
                                 },
                                 "name": {
-                                    "type": "string",
-                                    "minLength": 3
+                                    "type": "string"
                                 },
                                 "interval": {
                                     "type": "string",
@@ -12761,8 +12759,8 @@
                     },
                     "gaCode": {
                         "type": "string",
-                        "pattern": "/G-[A-Z0-9]{10}/",
-                        "example": "G-xxxxxxxxxx",
+                        "pattern": "^G-[A-Z0-9]{10}$",
+                        "example": "G-1234567890",
                         "title": "Google Analytics code",
                         "description": "Available only for a Custom Domain status page"
                     },
@@ -12887,8 +12885,8 @@
                     },
                     "gaCode": {
                         "type": "string",
-                        "pattern": "/G-[A-Z0-9]{10}/",
-                        "example": "G-xxxxxxxxxx",
+                        "pattern": "^G-[A-Z0-9]{10}$",
+                        "example": "G-1234567890",
                         "title": "Google Analytics code",
                         "description": "Available only for a Custom Domain status page"
                     },
@@ -13244,8 +13242,7 @@
                                     "exclusiveMinimum": false
                                 },
                                 "name": {
-                                    "type": "string",
-                                    "minLength": 3
+                                    "type": "string"
                                 },
                                 "interval": {
                                     "type": "string",
@@ -13346,8 +13343,7 @@
                         "exclusiveMinimum": false
                     },
                     "name": {
-                        "type": "string",
-                        "minLength": 3
+                        "type": "string"
                     },
                     "interval": {
                         "type": "string",
