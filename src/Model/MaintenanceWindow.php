@@ -8,6 +8,7 @@ namespace GoSuccess\UptimeRobot\Model;
 
 use DateTimeImmutable;
 use GoSuccess\UptimeRobot\Enum\MaintenanceWindowInterval;
+use GoSuccess\UptimeRobot\Enum\MaintenanceWindowMonthlyMode;
 use GoSuccess\UptimeRobot\Enum\MaintenanceWindowStatus;
 
 /** Schema: MaintenanceWindowDto */
@@ -41,6 +42,28 @@ final readonly class MaintenanceWindow implements ResponseModel
         /** active: the window suppresses the alerts of its monitors during its periods; paused: it does not. */
         public ?MaintenanceWindowStatus $status = null,
         public ?DateTimeImmutable $created = null,
+        /**
+         * How many days, weeks or months lie between two occurrences, counted from startDate; 1 for every one.
+         */
+        public int $repeatEvery = 0,
+        /**
+         * The first day the window can occur, as YYYY-MM-DD, or null. "Every N" counts from this day. The specification names no time zone.
+         */
+        public ?string $startDate = null,
+        /** The last day the window can occur, as YYYY-MM-DD, or null when the window does not end. */
+        public ?string $endDate = null,
+        /**
+         * How a monthly window recurs: days on the days of the month in days, weekday on the monthWeekOrdinal-th monthWeekday of the month.
+         */
+        public ?MaintenanceWindowMonthlyMode $monthlyMode = null,
+        /** Which week of the month a weekday window falls in: 1 to 4, or -1 for the last. */
+        public ?int $monthWeekOrdinal = null,
+        /** The weekday a weekday window falls on: 1 for Monday to 7 for Sunday. */
+        public ?int $monthWeekday = null,
+        /**
+         * When the window next starts, or null when nothing is due. The specification gives the type as an empty schema and names no format; read as ISO 8601 in UTC, like created (not verified live).
+         */
+        public ?DateTimeImmutable $nextMaintenanceStart = null,
     ) {}
 
     public static function fromArray(array $data): static
@@ -58,6 +81,13 @@ final readonly class MaintenanceWindow implements ResponseModel
             days: Cast::listOf($data['days'] ?? null, Cast::int(...)),
             status: Cast::stringEnum(MaintenanceWindowStatus::class, $data['status'] ?? null),
             created: Cast::dateTime($data['created'] ?? null),
+            repeatEvery: Cast::int($data['repeatEvery'] ?? null) ?? 0,
+            startDate: Cast::string($data['startDate'] ?? null),
+            endDate: Cast::string($data['endDate'] ?? null),
+            monthlyMode: Cast::stringEnum(MaintenanceWindowMonthlyMode::class, $data['monthlyMode'] ?? null),
+            monthWeekOrdinal: Cast::int($data['monthWeekOrdinal'] ?? null),
+            monthWeekday: Cast::int($data['monthWeekday'] ?? null),
+            nextMaintenanceStart: Cast::dateTime($data['nextMaintenanceStart'] ?? null),
         );
     }
 }

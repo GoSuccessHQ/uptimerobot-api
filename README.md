@@ -512,6 +512,7 @@ schedule:
 
 ```php
 use GoSuccess\UptimeRobot\Enum\MaintenanceWindowInterval;
+use GoSuccess\UptimeRobot\Enum\MaintenanceWindowMonthlyMode;
 use GoSuccess\UptimeRobot\Enum\MaintenanceWindowStatus;
 use GoSuccess\UptimeRobot\Model\MaintenanceWindowCreate;
 use GoSuccess\UptimeRobot\Model\MaintenanceWindowUpdate;
@@ -536,6 +537,19 @@ $uptimeRobot->maintenanceWindows->create(new MaintenanceWindowCreate(
     autoAddMonitors: true,
 ));
 
+// The third Thursday of every other month, starting in 2027.
+$uptimeRobot->maintenanceWindows->create(new MaintenanceWindowCreate(
+    name: 'Failover drill',
+    interval: MaintenanceWindowInterval::Monthly,
+    time: '03:00:00',
+    duration: 60,
+    monthlyMode: MaintenanceWindowMonthlyMode::Weekday,
+    monthWeekOrdinal: 3,     // 1 to 4, or -1 for the last
+    monthWeekday: 4,         // 1 = Monday to 7 = Sunday
+    repeatEvery: 2,          // every other month
+    startDate: '2027-01-01', // "every other" counts from here
+));
+
 // A paused window no longer suppresses alerts.
 $uptimeRobot->maintenanceWindows->update($window->id, new MaintenanceWindowUpdate(status: MaintenanceWindowStatus::Paused));
 ```
@@ -547,6 +561,16 @@ and the Terraform provider: the weekday numbering (the specification's example
 would also fit 0 = Sunday), monthly `days` from 1 to 31 or -1 for the last day,
 and, presumably, that a one-time window needs a `date`. Neither documents the
 time zone of `date` and `time`.
+
+A window can also skip periods and stop: `repeatEvery` sets how many days,
+weeks or months lie between two occurrences, from 1 to 99, counted from
+`startDate`, and `endDate` is the last day the window may occur on. A monthly
+window picks its rule with `monthlyMode`: `days` reads the `days` list,
+`weekday` the `monthWeekOrdinal`-th `monthWeekday` of the month. The response
+reports the same fields and, in `nextMaintenanceStart`, when the window is next
+due. The specification added them on December 14, 2026 and is the only source
+for them, including that the server fills in a missing `startDate` with the
+account's today once `repeatEvery` is 2 or more.
 
 ## Incidents
 

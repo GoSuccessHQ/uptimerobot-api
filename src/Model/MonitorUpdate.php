@@ -22,7 +22,9 @@ final readonly class MonitorUpdate implements RequestModel
     public function __construct(
         /** Friendly name of the monitor */
         public string|Undefined $friendlyName = Undefined::Value,
-        /** URL of the monitor. For DNS monitors: DNS server IP or hostname. Not required for Heartbeat monitor */
+        /**
+         * URL of the monitor. For DNS monitors: the domain whose DNS records are checked. Not required for Heartbeat monitor
+         */
         public string|Undefined $url = Undefined::Value,
         public MonitorType|Undefined $type = Undefined::Value,
         /** Required for Port and UDP monitors */

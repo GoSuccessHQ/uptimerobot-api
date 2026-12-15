@@ -412,6 +412,9 @@ return [
         // like its values (x-enumNames), the requests derive the same names.
         '*MaintenanceWindowDto.interval' => 'MaintenanceWindowInterval',
         '*MaintenanceWindowDto.status' => 'MaintenanceWindowStatus',
+        // Which rule a monthly window follows; nullable in the requests, where
+        // it names the two other fields it belongs to.
+        '*MaintenanceWindowDto.monthlyMode' => 'MaintenanceWindowMonthlyMode',
         // The design of a status page: the same lower-case values in the
         // requests and the response (see 'types').
         'PspDto.customSettings.page.layout' => 'StatusPageLayout',
@@ -985,6 +988,23 @@ return [
             'enum' => ['active', 'paused'],
             'description' => 'active: the window suppresses the alerts of its monitors during its periods; paused: it does not.',
         ],
+        // The recurrence, described from the request fields of the same names:
+        // the response schema describes none of its properties.
+        'MaintenanceWindowDto.repeatEvery' => ['type' => 'integer', 'description' => 'How many days, weeks or months lie between two occurrences, counted from startDate; 1 for every one.'],
+        'MaintenanceWindowDto.startDate' => ['type' => 'string', 'description' => 'The first day the window can occur, as YYYY-MM-DD, or null. "Every N" counts from this day. The specification names no time zone.'],
+        'MaintenanceWindowDto.endDate' => ['type' => 'string', 'description' => 'The last day the window can occur, as YYYY-MM-DD, or null when the window does not end.'],
+        'MaintenanceWindowDto.monthlyMode' => [
+            'type' => 'string',
+            'enum' => ['days', 'weekday'],
+            'description' => 'How a monthly window recurs: days on the days of the month in days, weekday on the monthWeekOrdinal-th monthWeekday of the month.',
+        ],
+        'MaintenanceWindowDto.monthWeekOrdinal' => ['type' => 'integer', 'description' => 'Which week of the month a weekday window falls in: 1 to 4, or -1 for the last.'],
+        'MaintenanceWindowDto.monthWeekday' => ['type' => 'integer', 'description' => 'The weekday a weekday window falls on: 1 for Monday to 7 for Sunday.'],
+        // A type erased to {} like created. The six fields above are required
+        // in the response; this seventh one is the only one that is not.
+        'MaintenanceWindowDto.nextMaintenanceStart' => $date + [
+            'description' => 'When the window next starts, or null when nothing is due. The specification gives the type as an empty schema and names no format; read as ISO 8601 in UTC, like created (not verified live).',
+        ],
         // Neither validator checks the date: a create request without it and an
         // update with "2024-13-45" drew no message about it (verified live).
         // Optional on create, see 'optionalProperties'.
@@ -1351,6 +1371,14 @@ return [
         // Minutes, days of the week or month, and a count (not observable).
         '*MaintenanceWindowDto.duration',
         '*MaintenanceWindowDto.days[]',
+        // The recurrence: a count of days, weeks or months, a week of the month
+        // and a weekday. The response already types them as integers.
+        'CreateMaintenanceWindowDto.repeatEvery',
+        'CreateMaintenanceWindowDto.monthWeekOrdinal',
+        'CreateMaintenanceWindowDto.monthWeekday',
+        'UpdateMaintenanceWindowDto.repeatEvery',
+        'UpdateMaintenanceWindowDto.monthWeekOrdinal',
+        'UpdateMaintenanceWindowDto.monthWeekday',
         'PspDto.monitorsCount',
         // Statistics: seconds, counts and milliseconds (verified live, e.g.
         // totalTimeWithoutIncidents 3155579985, summary {"min":79,"max":2080,
@@ -1929,7 +1957,7 @@ return [
                     // A one-time window (the first interval), which presumably needs a date.
                     'example' => ['window' => ['name' => 'Release', 'date' => '2026-10-01']],
                     // See 'optionalProperties' for the date.
-                    'note' => 'Weekly and monthly windows need days. date may be left out of recurring windows: the specification requires it for every interval, but the API\'s validator does not ask for it (verified live), and the official Terraform provider creates daily, weekly and monthly windows without it. There is no status here; update() pauses a window.',
+                    'note' => 'A weekly window needs days; a monthly one needs either days or, with monthlyMode weekday, monthWeekOrdinal and monthWeekday. date may be left out of recurring windows: the specification requires it for every interval, but the API\'s validator does not ask for it (verified live), and the official Terraform provider creates daily, weekly and monthly windows without it. There is no status here; update() pauses a window.',
                 ],
                 'update' => [
                     'operation' => 'MaintenanceWindowsController_update',
