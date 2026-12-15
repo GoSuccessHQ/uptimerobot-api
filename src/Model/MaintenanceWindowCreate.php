@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace GoSuccess\UptimeRobot\Model;
 
 use GoSuccess\UptimeRobot\Enum\MaintenanceWindowInterval;
+use GoSuccess\UptimeRobot\Enum\MaintenanceWindowMonthlyMode;
 
 /** Schema: CreateMaintenanceWindowDto */
 final readonly class MaintenanceWindowCreate implements RequestModel
@@ -31,6 +32,20 @@ final readonly class MaintenanceWindowCreate implements RequestModel
          * @var list<int>|Undefined
          */
         public array|Undefined $days = Undefined::Value,
+        /**
+         * Repeat every N days, weeks or months (1 to 99), counted from `startDate`. Default 1. When N is 2 or more and no `startDate` is stored or sent, the server sets it to the account's today.
+         */
+        public int|Undefined|null $repeatEvery = Undefined::Value,
+        /** First day the window can occur, YYYY-MM-DD. "Every N" counts from this day. `null` clears it. */
+        public string|Undefined|null $startDate = Undefined::Value,
+        /** Last day the window can occur, YYYY-MM-DD. `null` removes the end. */
+        public string|Undefined|null $endDate = Undefined::Value,
+        /** Monthly windows: `days` (the `days` list) or `weekday` (the Nth weekday of the month, no `days`). */
+        public MaintenanceWindowMonthlyMode|Undefined|null $monthlyMode = Undefined::Value,
+        /** Weekday mode: 1 to 4, or -1 for the last. */
+        public int|Undefined|null $monthWeekOrdinal = Undefined::Value,
+        /** Weekday mode: 1 (Monday) to 7 (Sunday). */
+        public int|Undefined|null $monthWeekday = Undefined::Value,
         /**
          * List of monitor IDs to be assigned to the maintenance window
          *
@@ -57,6 +72,30 @@ final readonly class MaintenanceWindowCreate implements RequestModel
 
         if (!$this->days instanceof Undefined) {
             $data['days'] = $this->days;
+        }
+
+        if (!$this->repeatEvery instanceof Undefined) {
+            $data['repeatEvery'] = $this->repeatEvery;
+        }
+
+        if (!$this->startDate instanceof Undefined) {
+            $data['startDate'] = $this->startDate;
+        }
+
+        if (!$this->endDate instanceof Undefined) {
+            $data['endDate'] = $this->endDate;
+        }
+
+        if (!$this->monthlyMode instanceof Undefined) {
+            $data['monthlyMode'] = $this->monthlyMode?->value;
+        }
+
+        if (!$this->monthWeekOrdinal instanceof Undefined) {
+            $data['monthWeekOrdinal'] = $this->monthWeekOrdinal;
+        }
+
+        if (!$this->monthWeekday instanceof Undefined) {
+            $data['monthWeekday'] = $this->monthWeekday;
         }
 
         if (!$this->monitorIds instanceof Undefined) {

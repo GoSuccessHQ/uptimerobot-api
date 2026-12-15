@@ -20,7 +20,7 @@ final readonly class DnsMonitorCreate implements MonitorCreate
         public string $friendlyName,
         /** Interval of check in seconds */
         public int $interval,
-        /** DNS server IP or hostname. A protocol prefix is stripped if provided */
+        /** Domain whose DNS records are checked. A protocol prefix is stripped if provided */
         public string $url,
         /** DNS monitor configuration — the records to resolve and match */
         public DnsMonitorConfig $config,

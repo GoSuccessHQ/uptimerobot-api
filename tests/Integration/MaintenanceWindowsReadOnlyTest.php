@@ -33,11 +33,33 @@ final class MaintenanceWindowsReadOnlyTest extends IntegrationTestCase
             // Every value the API sends is one the enums know.
             self::assertNotNull($window->interval, "Unknown interval of window {$window->id}.");
             self::assertNotNull($window->status, "Unknown status of window {$window->id}.");
+            self::assertNotNull($window->monthlyMode, "Unknown monthly mode of window {$window->id}.");
             self::assertMatchesRegularExpression('/^\d{2}:\d{2}:\d{2}$/', $window->time);
             self::assertGreaterThan(0, $window->duration);
 
             if ($window->date !== null) {
                 self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', $window->date);
+            }
+
+            // The recurrence, whose ranges only an account with a window can
+            // confirm. nextMaintenanceStart cannot be checked here: a format
+            // the client cannot read is null, and so is a window with nothing
+            // due.
+            self::assertGreaterThan(0, $window->repeatEvery, "Window {$window->id} repeats every {$window->repeatEvery}.");
+
+            foreach ([$window->startDate, $window->endDate] as $day) {
+                if ($day !== null) {
+                    self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', $day);
+                }
+            }
+
+            if ($window->monthWeekOrdinal !== null) {
+                self::assertContains($window->monthWeekOrdinal, [1, 2, 3, 4, -1]);
+            }
+
+            if ($window->monthWeekday !== null) {
+                self::assertGreaterThanOrEqual(1, $window->monthWeekday);
+                self::assertLessThanOrEqual(7, $window->monthWeekday);
             }
 
             if ($window->interval === MaintenanceWindowInterval::Weekly) {

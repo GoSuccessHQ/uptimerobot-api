@@ -1076,15 +1076,6 @@
                 "operationId": "MonitorGroupsController_delete",
                 "parameters": [
                     {
-                        "name": "id",
-                        "required": true,
-                        "in": "path",
-                        "description": "The monitor group ID to delete",
-                        "schema": {
-                            "type": "number"
-                        }
-                    },
-                    {
                         "name": "monitorsNewGroupId",
                         "required": false,
                         "in": "query",
@@ -1092,6 +1083,15 @@
                         "schema": {
                             "minimum": 1,
                             "example": 123,
+                            "type": "number"
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "description": "The monitor group ID to delete",
+                        "schema": {
                             "type": "number"
                         }
                     }
@@ -6887,6 +6887,45 @@
                                                         "type": "string"
                                                     }
                                                 ]
+                                            },
+                                            "repeatEvery": {
+                                                "type": "integer"
+                                            },
+                                            "startDate": {
+                                                "type": "string",
+                                                "nullable": true
+                                            },
+                                            "endDate": {
+                                                "type": "string",
+                                                "nullable": true
+                                            },
+                                            "monthlyMode": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "days",
+                                                    "weekday"
+                                                ],
+                                                "x-enumNames": [
+                                                    "days",
+                                                    "weekday"
+                                                ]
+                                            },
+                                            "monthWeekOrdinal": {
+                                                "type": "integer",
+                                                "nullable": true
+                                            },
+                                            "monthWeekday": {
+                                                "type": "integer",
+                                                "nullable": true
+                                            },
+                                            "nextMaintenanceStart": {
+                                                "oneOf": [
+                                                    {},
+                                                    {
+                                                        "type": "string"
+                                                    }
+                                                ],
+                                                "nullable": true
                                             }
                                         },
                                         "required": [
@@ -6901,7 +6940,13 @@
                                             "monitorIds",
                                             "days",
                                             "status",
-                                            "created"
+                                            "created",
+                                            "repeatEvery",
+                                            "startDate",
+                                            "endDate",
+                                            "monthlyMode",
+                                            "monthWeekOrdinal",
+                                            "monthWeekday"
                                         ]
                                     }
                                 },
@@ -9015,6 +9060,45 @@
                                             "type": "string"
                                         }
                                     ]
+                                },
+                                "repeatEvery": {
+                                    "type": "integer"
+                                },
+                                "startDate": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "endDate": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "monthlyMode": {
+                                    "type": "string",
+                                    "enum": [
+                                        "days",
+                                        "weekday"
+                                    ],
+                                    "x-enumNames": [
+                                        "days",
+                                        "weekday"
+                                    ]
+                                },
+                                "monthWeekOrdinal": {
+                                    "type": "integer",
+                                    "nullable": true
+                                },
+                                "monthWeekday": {
+                                    "type": "integer",
+                                    "nullable": true
+                                },
+                                "nextMaintenanceStart": {
+                                    "oneOf": [
+                                        {},
+                                        {
+                                            "type": "string"
+                                        }
+                                    ],
+                                    "nullable": true
                                 }
                             },
                             "required": [
@@ -9029,7 +9113,13 @@
                                 "monitorIds",
                                 "days",
                                 "status",
-                                "created"
+                                "created",
+                                "repeatEvery",
+                                "startDate",
+                                "endDate",
+                                "monthlyMode",
+                                "monthWeekOrdinal",
+                                "monthWeekday"
                             ]
                         }
                     },
@@ -10716,7 +10806,7 @@
                         "type": "string",
                         "example": "example.com",
                         "maxLength": 10000,
-                        "description": "DNS server IP or hostname. A protocol prefix is stripped if provided"
+                        "description": "Domain whose DNS records are checked. A protocol prefix is stripped if provided"
                     },
                     "config": {
                         "description": "DNS monitor configuration — the records to resolve and match",
@@ -11546,7 +11636,7 @@
                         }
                     },
                     "notify": {
-                        "description": "Notification tuning. Omit to use the defaults.",
+                        "description": "Notification tuning. Omitted: when trackedComponentIds is omitted, null or empty, a provider with more than 100 active leaf components (parents and archived components are not counted) defaults to major, anything else to all. An explicit list, even one naming every component, keeps all.",
                         "allOf": [
                             {
                                 "$ref": "#/components/schemas/ThirdPartyServiceNotifyDto"
@@ -11752,7 +11842,7 @@
                         "type": "string",
                         "maxLength": 10000,
                         "example": "http://test.com",
-                        "description": "URL of the monitor. For DNS monitors: DNS server IP or hostname. Not required for Heartbeat monitor"
+                        "description": "URL of the monitor. For DNS monitors: the domain whose DNS records are checked. Not required for Heartbeat monitor"
                     },
                     "type": {
                         "enum": [
@@ -13305,6 +13395,45 @@
                                             "type": "string"
                                         }
                                     ]
+                                },
+                                "repeatEvery": {
+                                    "type": "integer"
+                                },
+                                "startDate": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "endDate": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "monthlyMode": {
+                                    "type": "string",
+                                    "enum": [
+                                        "days",
+                                        "weekday"
+                                    ],
+                                    "x-enumNames": [
+                                        "days",
+                                        "weekday"
+                                    ]
+                                },
+                                "monthWeekOrdinal": {
+                                    "type": "integer",
+                                    "nullable": true
+                                },
+                                "monthWeekday": {
+                                    "type": "integer",
+                                    "nullable": true
+                                },
+                                "nextMaintenanceStart": {
+                                    "oneOf": [
+                                        {},
+                                        {
+                                            "type": "string"
+                                        }
+                                    ],
+                                    "nullable": true
                                 }
                             },
                             "required": [
@@ -13319,7 +13448,13 @@
                                 "monitorIds",
                                 "days",
                                 "status",
-                                "created"
+                                "created",
+                                "repeatEvery",
+                                "startDate",
+                                "endDate",
+                                "monthlyMode",
+                                "monthWeekOrdinal",
+                                "monthWeekday"
                             ]
                         }
                     }
@@ -13406,6 +13541,45 @@
                                 "type": "string"
                             }
                         ]
+                    },
+                    "repeatEvery": {
+                        "type": "integer"
+                    },
+                    "startDate": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "endDate": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "monthlyMode": {
+                        "type": "string",
+                        "enum": [
+                            "days",
+                            "weekday"
+                        ],
+                        "x-enumNames": [
+                            "days",
+                            "weekday"
+                        ]
+                    },
+                    "monthWeekOrdinal": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "monthWeekday": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "nextMaintenanceStart": {
+                        "oneOf": [
+                            {},
+                            {
+                                "type": "string"
+                            }
+                        ],
+                        "nullable": true
                     }
                 },
                 "required": [
@@ -13420,7 +13594,13 @@
                     "monitorIds",
                     "days",
                     "status",
-                    "created"
+                    "created",
+                    "repeatEvery",
+                    "startDate",
+                    "endDate",
+                    "monthlyMode",
+                    "monthWeekOrdinal",
+                    "monthWeekday"
                 ]
             },
             "CreateMaintenanceWindowDto": {
@@ -13429,6 +13609,7 @@
                     "name": {
                         "type": "string",
                         "maxLength": 255,
+                        "pattern": "\\S",
                         "description": "Friendly name of the maintenance window",
                         "example": "Friday Maintenance window"
                     },
@@ -13475,6 +13656,47 @@
                             "type": "number"
                         }
                     },
+                    "repeatEvery": {
+                        "type": "number",
+                        "nullable": true,
+                        "minimum": 1,
+                        "maximum": 99,
+                        "example": 2,
+                        "description": "Repeat every N days, weeks or months (1 to 99), counted from `startDate`. Default 1. When N is 2 or more and no `startDate` is stored or sent, the server sets it to the account's today."
+                    },
+                    "startDate": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "2026-12-01",
+                        "description": "First day the window can occur, YYYY-MM-DD. \"Every N\" counts from this day. `null` clears it."
+                    },
+                    "endDate": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "2027-12-31",
+                        "description": "Last day the window can occur, YYYY-MM-DD. `null` removes the end."
+                    },
+                    "monthlyMode": {
+                        "nullable": true,
+                        "enum": [
+                            "days",
+                            "weekday"
+                        ],
+                        "type": "string",
+                        "description": "Monthly windows: `days` (the `days` list) or `weekday` (the Nth weekday of the month, no `days`)."
+                    },
+                    "monthWeekOrdinal": {
+                        "type": "number",
+                        "nullable": true,
+                        "example": 3,
+                        "description": "Weekday mode: 1 to 4, or -1 for the last."
+                    },
+                    "monthWeekday": {
+                        "type": "number",
+                        "nullable": true,
+                        "example": 4,
+                        "description": "Weekday mode: 1 (Monday) to 7 (Sunday)."
+                    },
                     "monitorIds": {
                         "description": "List of monitor IDs to be assigned to the maintenance window",
                         "example": [
@@ -13502,6 +13724,7 @@
                     "name": {
                         "type": "string",
                         "maxLength": 255,
+                        "pattern": "\\S",
                         "example": "Weekend Maintenance Window",
                         "description": "Name of the maintenance window"
                     },
@@ -13542,6 +13765,47 @@
                         "items": {
                             "type": "number"
                         }
+                    },
+                    "repeatEvery": {
+                        "type": "number",
+                        "nullable": true,
+                        "minimum": 1,
+                        "maximum": 99,
+                        "example": 2,
+                        "description": "Repeat every N days, weeks or months (1 to 99), counted from `startDate`. Default 1. When N is 2 or more and no `startDate` is stored or sent, the server sets it to the account's today."
+                    },
+                    "startDate": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "2026-12-01",
+                        "description": "First day the window can occur, YYYY-MM-DD. \"Every N\" counts from this day. `null` clears it."
+                    },
+                    "endDate": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "2027-12-31",
+                        "description": "Last day the window can occur, YYYY-MM-DD. `null` removes the end."
+                    },
+                    "monthlyMode": {
+                        "nullable": true,
+                        "enum": [
+                            "days",
+                            "weekday"
+                        ],
+                        "type": "string",
+                        "description": "Monthly windows: `days` (the `days` list) or `weekday` (the Nth weekday of the month, no `days`)."
+                    },
+                    "monthWeekOrdinal": {
+                        "type": "number",
+                        "nullable": true,
+                        "example": 3,
+                        "description": "Weekday mode: 1 to 4, or -1 for the last."
+                    },
+                    "monthWeekday": {
+                        "type": "number",
+                        "nullable": true,
+                        "example": 4,
+                        "description": "Weekday mode: 1 (Monday) to 7 (Sunday)."
                     },
                     "monitorIds": {
                         "description": "Array of monitor IDs to associate with this maintenance window",

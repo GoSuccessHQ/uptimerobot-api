@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace GoSuccess\UptimeRobot\Tests\Unit\Resource;
 
 use GoSuccess\UptimeRobot\Enum\MaintenanceWindowInterval;
+use GoSuccess\UptimeRobot\Enum\MaintenanceWindowMonthlyMode;
 use GoSuccess\UptimeRobot\Enum\MaintenanceWindowStatus;
 use GoSuccess\UptimeRobot\Exception\BadRequestException;
 use GoSuccess\UptimeRobot\Exception\ForbiddenException;
@@ -27,9 +28,18 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(MaintenanceWindowResource::class)]
 final class MaintenanceWindowResourceTest extends TestCase
 {
-    /** A weekly window shaped like MaintenanceWindowDto (not observable live). */
+    /**
+     * Every other Friday from 2026-09-04 on, shaped like MaintenanceWindowDto
+     * (not observable live). nextMaintenanceStart is 16 weeks after that day
+     * and therefore an occurrence of the series. The recurrence fields are the
+     * ones the specification added on December 14, 2026; which monthlyMode a
+     * window that is not monthly reports is undocumented, so the fixture keeps
+     * the neutral days.
+     */
     private const string WINDOW = '{"id":5501,"userId":1234567,"name":"Friday deployments","interval":"weekly","date":null,"time":"22:30:00",'
-        . '"duration":90,"autoAddMonitors":false,"monitorIds":[803767164,803872200],"days":[5],"status":"active","created":"2026-09-01T08:00:00.000Z"}';
+        . '"duration":90,"autoAddMonitors":false,"monitorIds":[803767164,803872200],"days":[5],"status":"active","created":"2026-09-01T08:00:00.000Z",'
+        . '"repeatEvery":2,"startDate":"2026-09-04","endDate":null,"monthlyMode":"days","monthWeekOrdinal":null,"monthWeekday":null,'
+        . '"nextMaintenanceStart":"2026-12-25T22:30:00.000Z"}';
 
     public function testReadsAWindowAndItsSchedule(): void
     {
@@ -49,6 +59,29 @@ final class MaintenanceWindowResourceTest extends TestCase
         self::assertFalse($window->autoAddMonitors);
         self::assertSame(MaintenanceWindowStatus::Active, $window->status);
         self::assertSame('2026-09-01T08:00:00+00:00', $window->created?->format(\DATE_ATOM));
+        self::assertSame(2, $window->repeatEvery);
+        self::assertSame('2026-09-04', $window->startDate);
+        self::assertNull($window->endDate);
+        self::assertSame(MaintenanceWindowMonthlyMode::Days, $window->monthlyMode);
+        self::assertNull($window->monthWeekOrdinal);
+        self::assertNull($window->monthWeekday);
+        self::assertSame('2026-12-25T22:30:00+00:00', $window->nextMaintenanceStart?->format(\DATE_ATOM));
+    }
+
+    public function testReadsAWindowWithoutTheRecurrenceTheSpecificationRequires(): void
+    {
+        // An older window shape: the six fields the specification added on
+        // December 14, 2026 are missing, and the model falls back instead of
+        // failing. repeatEvery is 0 because the response type is not nullable,
+        // as for id and duration.
+        $http = new MockHttpClient(new Response(200, '{"id":5501,"name":"Friday deployments","interval":"weekly","time":"22:30:00","duration":90}'));
+
+        $window = self::client($http)->maintenanceWindows->get(5501);
+
+        self::assertSame(0, $window->repeatEvery);
+        self::assertNull($window->startDate);
+        self::assertNull($window->monthlyMode);
+        self::assertNull($window->nextMaintenanceStart);
     }
 
     public function testReadsTheEmptyListWithoutNextLink(): void
@@ -117,6 +150,48 @@ final class MaintenanceWindowResourceTest extends TestCase
         ));
 
         self::assertSame('{"name":"Friday deployments","interval":"weekly","time":"22:30:00","duration":90,"days":[5]}', $http->requests[0]->body);
+    }
+
+    public function testCreatesAMonthlyWindowOnTheNthWeekdayInsteadOfDays(): void
+    {
+        $http = new MockHttpClient(new Response(201, self::WINDOW));
+
+        self::client($http)->maintenanceWindows->create(new MaintenanceWindowCreate(
+            name: 'Failover drill',
+            interval: MaintenanceWindowInterval::Monthly,
+            time: '03:00:00',
+            duration: 60,
+            repeatEvery: 2,
+            startDate: '2027-01-01',
+            endDate: '2027-12-31',
+            monthlyMode: MaintenanceWindowMonthlyMode::Weekday,
+            monthWeekOrdinal: 3,
+            monthWeekday: 4,
+        ));
+
+        self::assertSame(
+            '{"name":"Failover drill","interval":"monthly","time":"03:00:00","duration":60,"repeatEvery":2,'
+                . '"startDate":"2027-01-01","endDate":"2027-12-31","monthlyMode":"weekday","monthWeekOrdinal":3,"monthWeekday":4}',
+            $http->requests[0]->body,
+        );
+    }
+
+    public function testClearsTheRecurrenceWithNullAndLeavesUnsetFieldsOut(): void
+    {
+        $http = new MockHttpClient(new Response(200, self::WINDOW));
+
+        // null is sent, Undefined stays out of the body. The specification
+        // documents what null does for startDate ("clears it") and endDate
+        // ("removes the end") only; for the other three it states nothing
+        // beyond their being nullable.
+        self::client($http)->maintenanceWindows->update(5501, new MaintenanceWindowUpdate(
+            repeatEvery: null,
+            startDate: null,
+            endDate: null,
+            monthlyMode: null,
+        ));
+
+        self::assertSame('{"repeatEvery":null,"startDate":null,"endDate":null,"monthlyMode":null}', $http->requests[0]->body);
     }
 
     public function testUpdatesOnlyWhatIsSet(): void

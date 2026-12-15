@@ -20,7 +20,9 @@ final readonly class ThirdPartyServiceSettings implements RequestModel
          * @var list<int>|Undefined|null
          */
         public array|Undefined|null $trackedComponentIds = Undefined::Value,
-        /** Notification tuning. Omit to use the defaults. */
+        /**
+         * Notification tuning. Omitted: when trackedComponentIds is omitted, null or empty, a provider with more than 100 active leaf components (parents and archived components are not counted) defaults to major, anything else to all. An explicit list, even one naming every component, keeps all.
+         */
         public ThirdPartyServiceNotificationSettings|Undefined $notify = Undefined::Value,
     ) {}
 
