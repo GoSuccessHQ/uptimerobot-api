@@ -134,11 +134,17 @@ $contactStatus = 'Active, Paused, NotActivated or ToMigrate, the values UptimeRo
 // acceptance tests; the requests were only probed with the unknown ID
 // 999999999 and with bodies the validator rejects (verified live).
 $integrationEvents = 'Which status changes of its monitors the integration is alerted of.';
-// Slack, Discord and Mattermost customValue and Google Chat customMessage.
-$integrationText = 'Text added to every notification. The specification requires it on create, although its description calls it optional; an empty string sends no text. The official Terraform provider clears it with an empty string, and its acceptance test reads an empty Mattermost text back (not verified live).';
+// Slack, Discord and Mattermost customValue and Google Chat customMessage. The
+// limit of Slack and Mattermost fell from 5000 to 255 characters with the
+// specification of December 21, 2026.
+$integrationText = 'Text added to every notification. The official Terraform provider clears it with an empty string, and its acceptance test reads an empty Mattermost text back (not verified live).';
+$slackTextOnCreate = ' Leave it out for none, as the provider does when it is not configured (not verified live).';
+$slackTextOnUpdate = ' Whether an empty string clears it is not documented.';
+$textOnCreate = ' Leave it out for none.';
+$shortTextLimit = ' At most 255 characters, according to the specification.';
 // Slack's customValue has no description at all; the provider documents it
 // as the channel ("custom_value = \"#monitoring\" # Slack channel").
-$slackText = 'The channel, e.g. #alerts, as the official Terraform provider documents it; the specification describes it not at all, but requires it on create. The provider leaves it out when it is not configured (not verified live); an empty string names no channel.';
+$slackText = 'The channel, e.g. #alerts, as the official Terraform provider documents it; the specification does not describe it.';
 $contactType = 'The kind of contact, e.g. Email, ProSms, Voice or MobileApp (verified live). The specification announces that mobile app contacts, reported as MobileAppOld (iOS) and MobileApp (Android) through October 10, 2026, become MobileAppIOS and MobileAppAndroid after that date; UptimeRobot\'s clients name further types such as EmailToSms, so this is a string.';
 
 return [
@@ -183,6 +189,7 @@ return [
         'MonitorThirdPartyServiceIncidentDetailDto.affectedComponents[]' => 'ThirdPartyServiceComponent',
         'MonitorThirdPartyServiceIncidentActivityLogDto.data[]' => 'ThirdPartyServiceAlert',
         // The catalog of the providers a third party service monitor can track.
+        'ThirdPartyProviderPageDto.data[]' => 'ThirdPartyProviderSummary',
         'ThirdPartyProviderSearchDto.data[]' => 'ThirdPartyProviderMatch',
         'ThirdPartyProviderSearchDto.data[].matchedComponent' => 'ThirdPartyProviderMatchedComponent',
         'ThirdPartyProviderDetailDto' => 'ThirdPartyProvider',
@@ -640,18 +647,19 @@ return [
         // settings with every type.
         '*BaseIntegrationDto.enableNotificationsFor' => ['type' => 'string', 'enum' => $notificationEvents, 'description' => $integrationEvents],
         'Update*IntegrationDataDto.enableNotificationsFor' => ['type' => 'string', 'enum' => $notificationEvents, 'description' => $integrationEvents],
-        // Required on create, although "Optional." (Discord, Mattermost, Google
-        // Chat) or undocumented (Slack). The provider leaves Slack's, Discord's
+        // Optional on create since the specification of December 21, 2026,
+        // which required them until then. The provider leaves Slack's, Discord's
         // and Mattermost's out when it is not configured and clears
         // Mattermost's with "", which its acceptance test
-        // TestAcc_Integration_Mattermost_CustomValue_Clear reads back; whether
-        // the API rejects a missing one could not be tried, as a create that
-        // passed would add an integration. So the flags of the specification
-        // stay, and the docblock tells to send "" for no text.
-        '*Slack*Integration*.customValue' => ['type' => 'string', 'description' => $slackText],
-        '*Discord*Integration*.customValue' => ['type' => 'string', 'description' => $integrationText],
-        '*Mattermost*Integration*.customValue' => ['type' => 'string', 'description' => $integrationText],
-        '*GoogleChat*Integration*.customMessage' => ['type' => 'string', 'description' => $integrationText],
+        // TestAcc_Integration_Mattermost_CustomValue_Clear reads back.
+        'SlackBaseIntegrationDto.customValue' => ['type' => 'string', 'description' => $slackText . $slackTextOnCreate . $shortTextLimit],
+        'UpdateSlackIntegrationDataDto.customValue' => ['type' => 'string', 'description' => $slackText . $slackTextOnUpdate . $shortTextLimit],
+        'DiscordBaseIntegrationDto.customValue' => ['type' => 'string', 'description' => $integrationText . $textOnCreate],
+        'UpdateDiscordIntegrationDataDto.customValue' => ['type' => 'string', 'description' => $integrationText],
+        'MattermostBaseIntegrationDto.customValue' => ['type' => 'string', 'description' => $integrationText . $textOnCreate . $shortTextLimit],
+        'UpdateMattermostIntegrationDataDto.customValue' => ['type' => 'string', 'description' => $integrationText . $shortTextLimit],
+        'GoogleChatBaseIntegrationDto.customMessage' => ['type' => 'string', 'description' => $integrationText . $textOnCreate],
+        'UpdateGoogleChatIntegrationDataDto.customMessage' => ['type' => 'string', 'description' => $integrationText],
         '*Slack*Integration*.webhookURL' => ['type' => 'string', 'description' => 'The Slack incoming webhook URL.'],
         '*Zapier*Integration*.hookURL' => ['type' => 'string', 'description' => 'The Zapier webhook URL of the Zap.'],
         '*Splunk*Integration*.urlToNotify' => ['type' => 'string', 'description' => 'The Splunk URL the alerts are posted to.'],
@@ -685,6 +693,10 @@ return [
         // Monitors. The items of a page are an inline copy of MonitorDto
         // (identical, and identical to GET /monitors/{id} live).
         'MonitorPaginationDto.data[]' => ['$ref' => '#/components/schemas/MonitorDto'],
+        // POST /monitors answers with a copy of MonitorDto plus "created" (see
+        // 'additions'), which SpecificationCopiesTest compares with the
+        // original; one model serves both, so create() returns a Monitor.
+        'MonitorsController_create.response' => ['$ref' => '#/components/schemas/MonitorDto'],
         // MonitorDto erases these enums to {}. The API sends them in
         // upper case (verified live) with the values of the request DTOs; for
         // status, the values the list filter's validator names ("Allowed values:
@@ -1175,6 +1187,9 @@ return [
         'PspDto.isPasswordSet' => ['type' => 'boolean', 'description' => 'Whether visitors need a password; the API never returns the password itself.'],
         'PspDto.logo' => ['type' => 'string', 'description' => 'The uploaded logo as the API reports it, presumably its URL; null without one (not verified live).'],
         'PspDto.icon' => ['type' => 'string', 'description' => 'The uploaded icon as the API reports it, presumably its URL; null without one (not verified live).'],
+        // Described for the requests only, since the specification of December
+        // 21, 2026 as the opposite of what the name says.
+        'PspDto.showCookieBar' => ['type' => 'boolean', 'description' => 'Despite its name, true means that the page shows no cookie consent bar, as the specification describes the field of the requests; it takes effect only with a custom domain (not verified live).'],
         'PspDto.pinnedAnnouncementId' => ['type' => 'integer', 'description' => 'The announcement pinned to the page; null if none.'],
         // The validator of the requests takes these lower-case values only,
         // unlike the title-case enums of PageCustomSettingsDto (verified live:
@@ -1490,6 +1505,9 @@ return [
     ],
 
     'nullableProperties' => [
+        // Absent from every response but one (see 'additions'); false would
+        // claim that nothing was created.
+        'MonitorDto.created',
         // The keys of a monitor's config are absent unless set (verified live:
         // null, {} or e.g. {"sslExpirationPeriodDays":[7,14]} after ipVersion was
         // removed); null tells "not set" apart from an empty object or 0.
@@ -1534,6 +1552,7 @@ return [
     // Where the specification's description of a parameter contradicts the
     // PHP type or what the API does, or is missing.
     'parameterDescriptions' => [
+        'ThirdPartyProvidersController_listCatalog.limit' => 'Providers per page, from 1 to 100, which is also the default, according to the specification.',
         // Monitor lists (see the note of MonitorResource::list()). The
         // specification describes the query string, not the PHP lists.
         'MonitorsController_list.limit' => 'Monitors per page, from 1 to 200 (verified live: "Limit must be between 1 and 200"); the specification gives 50 as the default.',
@@ -1722,6 +1741,12 @@ return [
                 'type' => 'boolean',
                 'description' => 'Whether all monitors are added to the window automatically. Missing from the specification\'s update request; the official Terraform provider changes it this way (not verified live).',
             ],
+            // Only in the response of POST /monitors, CreateMonitorResponseDto,
+            // which is read as a MonitorDto (see 'types').
+            'MonitorDto.created' => [
+                'type' => 'boolean',
+                'description' => 'True after creating a third-party service monitor with createOnly; null in every other response, including one that created a monitor without createOnly (according to the specification; not verified live).',
+            ],
             // Only in the response copy of RegionalDataDto (MonitorDto.regionalData),
             // which the request and the response share (see 'types').
             'RegionalDataDto.INFRASTRUCTURE' => [
@@ -1780,10 +1805,20 @@ return [
             'next' => 'nextLink',
             'factory' => 'Pagination\\Cursor::fromNextLink',
         ],
-        // {"data": [...], "nextCursorId": 42}; only GET /tags (verified live:
+        // {"data": [...], "nextCursorId": 42}; GET /tags (verified live:
         // {"data":[],"nextCursorId":null}).
         'nextCursorId' => [
             'cursor' => 'cursor',
+            'items' => 'data',
+            'next' => 'nextCursorId',
+            'factory' => 'Pagination\\Cursor::fromNextCursorId',
+        ],
+        // GET /third-party-providers/catalog: like nextCursorId, with a page size
+        // whose default, 100, is also the most the specification allows (not
+        // verified live).
+        'providerPages' => [
+            'cursor' => 'cursor',
+            'size' => 'limit',
             'items' => 'data',
             'next' => 'nextCursorId',
             'factory' => 'Pagination\\Cursor::fromNextCursorId',
@@ -1824,7 +1859,7 @@ return [
                     // rejected. Should the API ever require them, creation fails
                     // with a BadRequestException naming the header.
                     'hidden' => ['x-uptimerobot-client', 'x-uptimerobot-command'],
-                    'note' => 'Pass the model of the monitor type, e.g. HttpMonitorCreate, which sends its type. A new monitor is STARTED until its first check and, unless they are set, reports authType HTTP_BASIC and httpMethodType null (verified live). The deprecated region string regionalData is left out; set the regions with regionData.',
+                    'note' => 'Pass the model of the monitor type, e.g. HttpMonitorCreate, which sends its type. A new monitor is STARTED until its first check and, unless they are set, reports authType HTTP_BASIC and httpMethodType null (verified live). The deprecated region string regionalData is left out; set the regions with regionData. For a provider the account already tracks, a ThirdPartyServiceMonitorCreate returns the existing monitor unchanged; with createOnly, it raises a ConflictException with the code 026-022 and the ID of that monitor in existingMonitorId, and created is true on a new one (according to the specification; not verified live).',
                 ],
                 'update' => [
                     'operation' => 'MonitorsController_update',
@@ -2214,6 +2249,13 @@ return [
             'class' => 'ThirdPartyProviderResource',
             'description' => 'The catalog of the providers a THIRD_PARTY_SERVICE monitor can track, with their state and components.',
             'methods' => [
+                // Since the specification of December 21, 2026.
+                'list' => [
+                    'operation' => 'ThirdPartyProvidersController_listCatalog',
+                    'pagination' => 'providerPages',
+                    'all' => 'all',
+                    'note' => 'The whole catalog, ascending by ID; search() finds a provider by name. The cursor is the ID that next of the previous page holds. A page may be empty although more follow, so go by hasMore, as all() does, not by the number of items (according to the specification; not verified live).',
+                ],
                 'search' => [
                     'operation' => 'ThirdPartyProvidersController_search',
                     'unwrap' => 'data',

@@ -24,7 +24,7 @@ final readonly class SlackIntegrationUpdate implements IntegrationUpdate
         /** The Slack incoming webhook URL. */
         public string|Undefined $webhookUrl = Undefined::Value,
         /**
-         * The channel, e.g. #alerts, as the official Terraform provider documents it; the specification describes it not at all, but requires it on create. The provider leaves it out when it is not configured (not verified live); an empty string names no channel.
+         * The channel, e.g. #alerts, as the official Terraform provider documents it; the specification does not describe it. Whether an empty string clears it is not documented. At most 255 characters, according to the specification.
          */
         public string|Undefined $customValue = Undefined::Value,
     ) {}

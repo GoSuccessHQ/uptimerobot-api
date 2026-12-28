@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace GoSuccess\UptimeRobot\Exception;
 
+use GoSuccess\UptimeRobot\Model\Cast;
+
 /**
  * Normalizes the error bodies of the UptimeRobot API. The specification
  * describes the JSON body as the schema ApiErrorResponseDto: a required `code`,
@@ -17,6 +19,9 @@ namespace GoSuccess\UptimeRobot\Exception;
  * - Plain text or HTML, e.g. from the CDN in front of the API, which no schema
  *   of the specification describes
  *
+ * A conflict over a third-party service monitor (026-022) also names the
+ * monitor in `existingMonitorId`, according to the specification.
+ *
  * A list of messages is joined with "; ". Without a message, `error` is used.
  *
  * @internal
@@ -28,6 +33,7 @@ final readonly class ErrorDetails
     private function __construct(
         public ?string $message,
         public ?string $errorCode,
+        public ?int $existingMonitorId = null,
     ) {}
 
     public static function parse(string $body): self
@@ -46,6 +52,7 @@ final readonly class ErrorDetails
         return new self(
             message: self::message($decoded['message'] ?? null) ?? self::message($decoded['error'] ?? null),
             errorCode: self::code($decoded['code'] ?? null),
+            existingMonitorId: Cast::int($decoded['existingMonitorId'] ?? null),
         );
     }
 

@@ -20,7 +20,7 @@ final readonly class DiscordIntegrationUpdate implements IntegrationUpdate
         /** The Discord Webhook URL to send the alert to */
         public string|Undefined $webhookUrl = Undefined::Value,
         /**
-         * Text added to every notification. The specification requires it on create, although its description calls it optional; an empty string sends no text. The official Terraform provider clears it with an empty string, and its acceptance test reads an empty Mattermost text back (not verified live).
+         * Text added to every notification. The official Terraform provider clears it with an empty string, and its acceptance test reads an empty Mattermost text back (not verified live).
          */
         public string|Undefined $customValue = Undefined::Value,
         public string|Undefined $friendlyName = Undefined::Value,

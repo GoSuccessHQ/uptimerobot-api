@@ -40,6 +40,9 @@ final readonly class StatusPage implements ResponseModel
         public ?string $logo = null,
         public bool $hideUrlLinks = false,
         public bool $subscription = false,
+        /**
+         * Despite its name, true means that the page shows no cookie consent bar, as the specification describes the field of the requests; it takes effect only with a custom domain (not verified live).
+         */
         public bool $showCookieBar = false,
         /** The announcement pinned to the page; null if none. */
         public ?int $pinnedAnnouncementId = null,

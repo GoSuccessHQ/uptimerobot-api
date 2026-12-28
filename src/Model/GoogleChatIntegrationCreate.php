@@ -17,23 +17,22 @@ final readonly class GoogleChatIntegrationCreate implements IntegrationCreate
     public function __construct(
         /** The Google Chat Room URL */
         public string $roomUrl,
-        /**
-         * Text added to every notification. The specification requires it on create, although its description calls it optional; an empty string sends no text. The official Terraform provider clears it with an empty string, and its acceptance test reads an empty Mattermost text back (not verified live).
-         */
-        public string $customMessage,
         /** The friendly name of the integration */
         public string|Undefined $friendlyName = Undefined::Value,
         /** Which status changes of its monitors the integration is alerted of. */
         public NotificationEvent|Undefined $enableNotificationsFor = Undefined::Value,
         /** Send a notification about SSL & Domain expiry */
         public bool|Undefined $sslExpirationReminder = Undefined::Value,
+        /**
+         * Text added to every notification. The official Terraform provider clears it with an empty string, and its acceptance test reads an empty Mattermost text back (not verified live). Leave it out for none.
+         */
+        public string|Undefined $customMessage = Undefined::Value,
     ) {}
 
     public function toArray(): array
     {
         $data = [];
         $data['roomURL'] = $this->roomUrl;
-        $data['customMessage'] = $this->customMessage;
 
         if (!$this->friendlyName instanceof Undefined) {
             $data['friendlyName'] = $this->friendlyName;
@@ -45,6 +44,10 @@ final readonly class GoogleChatIntegrationCreate implements IntegrationCreate
 
         if (!$this->sslExpirationReminder instanceof Undefined) {
             $data['sslExpirationReminder'] = $this->sslExpirationReminder;
+        }
+
+        if (!$this->customMessage instanceof Undefined) {
+            $data['customMessage'] = $this->customMessage;
         }
 
         return ['type' => self::TYPE, 'data' => Json::map($data)];

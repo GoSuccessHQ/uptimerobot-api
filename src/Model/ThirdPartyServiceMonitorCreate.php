@@ -20,6 +20,10 @@ final readonly class ThirdPartyServiceMonitorCreate implements MonitorCreate
          */
         public ThirdPartyServiceMonitorConfig $config,
         /**
+         * An existing group on this account. Requires monitor groups for a nonzero ID. Omit or send 0 for the default group.
+         */
+        public int|Undefined $groupId = Undefined::Value,
+        /**
          * Alert contacts to be assigned to the monitor. Omit to inherit the account default contact.
          *
          * @var list<AssignedAlertContact>|Undefined
@@ -31,6 +35,10 @@ final readonly class ThirdPartyServiceMonitorCreate implements MonitorCreate
     {
         $data = ['type' => self::TYPE];
         $data['config'] = Json::map($this->config->toArray());
+
+        if (!$this->groupId instanceof Undefined) {
+            $data['groupId'] = $this->groupId;
+        }
 
         if (!$this->assignedAlertContacts instanceof Undefined) {
             $data['assignedAlertContacts'] = array_map(static fn(AssignedAlertContact $item): array|stdClass => Json::map($item->toArray()), $this->assignedAlertContacts);

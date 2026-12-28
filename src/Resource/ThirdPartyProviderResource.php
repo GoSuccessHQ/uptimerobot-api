@@ -11,12 +11,59 @@ use GoSuccess\UptimeRobot\Model\Cast;
 use GoSuccess\UptimeRobot\Model\ThirdPartyProvider;
 use GoSuccess\UptimeRobot\Model\ThirdPartyProviderComponentSearch;
 use GoSuccess\UptimeRobot\Model\ThirdPartyProviderMatch;
+use GoSuccess\UptimeRobot\Model\ThirdPartyProviderSummary;
+use GoSuccess\UptimeRobot\Pagination\Cursor;
+use GoSuccess\UptimeRobot\Pagination\Page;
+use GoSuccess\UptimeRobot\Pagination\Paginator;
 
 /**
  * The catalog of the providers a THIRD_PARTY_SERVICE monitor can track, with their state and components.
  */
 final class ThirdPartyProviderResource extends AbstractResource
 {
+    /**
+     * List third-party providers
+     *
+     * Browse available providers by increasing ID without a search term. Continue with nextCursorId until it is null, even after an empty page. isTracked applies to the current account. Use the provider detail endpoint to list components.
+     *
+     * The whole catalog, ascending by ID; search() finds a provider by name. The cursor is the ID that next of the previous page holds. A page may be empty although more follow, so go by hasMore, as all() does, not by the number of items (according to the specification; not verified live).
+     *
+     * `GET /third-party-providers/catalog`
+     *
+     * @param int|null $cursor The cursor of the page to return, as the previous page reported it; null for the first page.
+     * @param int|null $limit  Providers per page, from 1 to 100, which is also the default, according to the specification.
+     *
+     * @return Page<ThirdPartyProviderSummary>
+     */
+    public function list(?int $cursor = null, ?int $limit = null): Page
+    {
+        $data = self::expectObject($this->connection->json(Method::Get, 'third-party-providers/catalog', [
+            'cursor' => $cursor,
+            'limit' => $limit,
+        ]));
+
+        return Cursor::fromNextCursorId($data, Cast::modelList(ThirdPartyProviderSummary::class, $data['data'] ?? null), integerCursor: true);
+    }
+
+    /**
+     * Iterate lazily over every item of list(), across all pages.
+     *
+     * The whole catalog, ascending by ID; search() finds a provider by name. The cursor is the ID that next of the previous page holds. A page may be empty although more follow, so go by hasMore, as all() does, not by the number of items (according to the specification; not verified live).
+     *
+     * `GET /third-party-providers/catalog`
+     *
+     * @param int|null $limit Providers per page, from 1 to 100, which is also the default, according to the specification.
+     *
+     * @return Paginator<ThirdPartyProviderSummary>
+     */
+    public function all(?int $limit = null): Paginator
+    {
+        return new Paginator(fn(int|string|null $cursor): Page => $this->list(
+            cursor: \is_int($cursor) ? $cursor : null,
+            limit: $limit,
+        ));
+    }
+
     /**
      * Search third-party providers
      *

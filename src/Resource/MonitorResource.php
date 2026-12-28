@@ -137,7 +137,7 @@ final class MonitorResource extends AbstractResource
      *
      * New monitors of any type can be created using this endpoint. The request body is documented as one schema per monitor type — pick the one matching the `type` you are creating.
      *
-     * Pass the model of the monitor type, e.g. HttpMonitorCreate, which sends its type. A new monitor is STARTED until its first check and, unless they are set, reports authType HTTP_BASIC and httpMethodType null (verified live). The deprecated region string regionalData is left out; set the regions with regionData.
+     * Pass the model of the monitor type, e.g. HttpMonitorCreate, which sends its type. A new monitor is STARTED until its first check and, unless they are set, reports authType HTTP_BASIC and httpMethodType null (verified live). The deprecated region string regionalData is left out; set the regions with regionData. For a provider the account already tracks, a ThirdPartyServiceMonitorCreate returns the existing monitor unchanged; with createOnly, it raises a ConflictException with the code 026-022 and the ID of that monitor in existingMonitorId, and created is true on a new one (according to the specification; not verified live).
      *
      * `POST /monitors`
      *

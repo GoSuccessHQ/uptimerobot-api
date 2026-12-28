@@ -24,7 +24,7 @@ final readonly class GoogleChatIntegrationUpdate implements IntegrationUpdate
         /** The Google Chat Room URL */
         public string|Undefined $roomUrl = Undefined::Value,
         /**
-         * Text added to every notification. The specification requires it on create, although its description calls it optional; an empty string sends no text. The official Terraform provider clears it with an empty string, and its acceptance test reads an empty Mattermost text back (not verified live).
+         * Text added to every notification. The official Terraform provider clears it with an empty string, and its acceptance test reads an empty Mattermost text back (not verified live).
          */
         public string|Undefined $customMessage = Undefined::Value,
     ) {}

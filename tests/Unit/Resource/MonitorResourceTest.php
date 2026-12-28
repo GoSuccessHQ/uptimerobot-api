@@ -27,6 +27,7 @@ use GoSuccess\UptimeRobot\Enum\ThirdPartyServiceState;
 use GoSuccess\UptimeRobot\Enum\UptimeLogType;
 use GoSuccess\UptimeRobot\Enum\UptimeTimeFrame;
 use GoSuccess\UptimeRobot\Exception\BadRequestException;
+use GoSuccess\UptimeRobot\Exception\ConflictException;
 use GoSuccess\UptimeRobot\Exception\NotFoundException;
 use GoSuccess\UptimeRobot\Http\Response;
 use GoSuccess\UptimeRobot\Model\HttpMonitorConfig;
@@ -469,6 +470,41 @@ final class MonitorResourceTest extends TestCase
             . '"notify":{"severity":"major","incrementalUpdates":true}}}}',
             $http->requests[0]->body,
         );
+    }
+
+    /**
+     * createOnly, groupId and created, as the specification of December 21,
+     * 2026 describes them (not verified live).
+     */
+    public function testCreatesAThirdPartyServiceMonitorOnlyIfThereIsNone(): void
+    {
+        $http = new MockHttpClient(
+            new Response(201, '{"id":805000001,"type":"THIRD_PARTY_SERVICE","url":null,"config":{},"created":true}'),
+            new Response(201, '{"id":805000001,"type":"THIRD_PARTY_SERVICE","url":null,"config":{}}'),
+            new Response(409, '{"message":"Already tracked.","code":"026-022","existingMonitorId":805000001}'),
+        );
+        $monitors = self::client($http)->monitors;
+        $create = new ThirdPartyServiceMonitorCreate(
+            new ThirdPartyServiceMonitorConfig(new ThirdPartyServiceSettings(providerId: 4317, createOnly: true)),
+            groupId: 42,
+        );
+
+        self::assertTrue($monitors->create($create)->created);
+        self::assertSame(
+            '{"type":"THIRD_PARTY_SERVICE","config":{"thirdPartyService":{"providerId":4317,"createOnly":true}},"groupId":42}',
+            $http->requests[0]->body,
+        );
+
+        // Absent is not the same as false.
+        self::assertNull($monitors->create($create)->created);
+
+        try {
+            $monitors->create($create);
+            self::fail('Expected a ConflictException.');
+        } catch (ConflictException $e) {
+            self::assertSame('026-022', $e->errorCode);
+            self::assertSame(805000001, $e->existingMonitorId);
+        }
     }
 
     /**

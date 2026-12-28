@@ -11,9 +11,12 @@ use GoSuccess\UptimeRobot\Exception\BadRequestException;
 use GoSuccess\UptimeRobot\Exception\ForbiddenException;
 use GoSuccess\UptimeRobot\Exception\NotFoundException;
 use GoSuccess\UptimeRobot\Http\Response;
+use GoSuccess\UptimeRobot\Model\DiscordIntegrationCreate;
+use GoSuccess\UptimeRobot\Model\GoogleChatIntegrationCreate;
 use GoSuccess\UptimeRobot\Model\GoogleChatIntegrationUpdate;
 use GoSuccess\UptimeRobot\Model\Integration;
 use GoSuccess\UptimeRobot\Model\IntegrationCreate;
+use GoSuccess\UptimeRobot\Model\MattermostIntegrationCreate;
 use GoSuccess\UptimeRobot\Model\MsTeamsIntegrationCreate;
 use GoSuccess\UptimeRobot\Model\PagerDutyIntegrationCreate;
 use GoSuccess\UptimeRobot\Model\PagerDutyIntegrationUpdate;
@@ -118,8 +121,43 @@ final class IntegrationResourceTest extends TestCase
     public static function creations(): iterable
     {
         yield 'Slack' => [
-            new SlackIntegrationCreate('https://hooks.slack.com/services/T0/B0/X', '#alerts', friendlyName: 'Ops', enableNotificationsFor: NotificationEvent::Down),
-            '{"type":"Slack","data":{"webhookURL":"https://hooks.slack.com/services/T0/B0/X","customValue":"#alerts","friendlyName":"Ops","enableNotificationsFor":"Down"}}',
+            new SlackIntegrationCreate('https://hooks.slack.com/services/T0/B0/X', customValue: '#alerts', friendlyName: 'Ops', enableNotificationsFor: NotificationEvent::Down),
+            '{"type":"Slack","data":{"webhookURL":"https://hooks.slack.com/services/T0/B0/X","friendlyName":"Ops","enableNotificationsFor":"Down","customValue":"#alerts"}}',
+        ];
+
+        // The message texts are optional since the specification of December 21, 2026.
+        yield 'Slack without a channel' => [
+            new SlackIntegrationCreate('https://hooks.slack.com/services/T0/B0/X'),
+            '{"type":"Slack","data":{"webhookURL":"https://hooks.slack.com/services/T0/B0/X"}}',
+        ];
+        yield 'webhook without a body' => [
+            new WebhookIntegrationCreate('https://example.com/hook'),
+            '{"type":"Webhook","data":{"urlToNotify":"https://example.com/hook"}}',
+        ];
+        yield 'Google Chat without a text' => [
+            new GoogleChatIntegrationCreate('https://chat.googleapis.com/v1/spaces/X'),
+            '{"type":"GoogleChat","data":{"roomURL":"https://chat.googleapis.com/v1/spaces/X"}}',
+        ];
+        yield 'Discord without a text' => [
+            new DiscordIntegrationCreate('https://discord.com/api/webhooks/1/x'),
+            '{"type":"Discord","data":{"webhookURL":"https://discord.com/api/webhooks/1/x"}}',
+        ];
+        yield 'Mattermost without a text' => [
+            new MattermostIntegrationCreate('https://mattermost.example.com/hooks/x'),
+            '{"type":"Mattermost","data":{"webhookURL":"https://mattermost.example.com/hooks/x"}}',
+        ];
+
+        yield 'Google Chat with a text' => [
+            new GoogleChatIntegrationCreate('https://chat.googleapis.com/v1/spaces/X', customMessage: 'On call: Ops'),
+            '{"type":"GoogleChat","data":{"roomURL":"https://chat.googleapis.com/v1/spaces/X","customMessage":"On call: Ops"}}',
+        ];
+        yield 'Discord with a text' => [
+            new DiscordIntegrationCreate('https://discord.com/api/webhooks/1/x', customValue: 'On call: Ops'),
+            '{"type":"Discord","data":{"webhookURL":"https://discord.com/api/webhooks/1/x","customValue":"On call: Ops"}}',
+        ];
+        yield 'Mattermost with a text' => [
+            new MattermostIntegrationCreate('https://mattermost.example.com/hooks/x', customValue: 'On call: Ops'),
+            '{"type":"Mattermost","data":{"webhookURL":"https://mattermost.example.com/hooks/x","customValue":"On call: Ops"}}',
         ];
 
         // The spelling of the specification, which the API matches ignoring case.
@@ -131,7 +169,7 @@ final class IntegrationResourceTest extends TestCase
         yield 'webhook' => [
             new WebhookIntegrationCreate(
                 'https://example.com/hook',
-                '{"message":"Alert: $monitorURL is $alertType"}',
+                postValue: '{"message":"Alert: $monitorURL is $alertType"}',
                 sendAsJson: true,
                 customHeaders: ['Authorization' => 'Bearer token'],
             ),
