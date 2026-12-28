@@ -55,7 +55,9 @@ final readonly class StatusPageUpdate implements RequestModel
         public bool|Undefined $shareAnalyticsConsent = Undefined::Value,
         /** The link target for the logo (or main title) on status page. Usually leads to your homepage. */
         public string|Undefined $homepageLink = Undefined::Value,
-        /** Available only for a Custom domain status page */
+        /**
+         * When true, the status page shows no cookie consent bar. Takes effect only on a status page with a custom domain.
+         */
         public bool|Undefined $showCookieBar = Undefined::Value,
         /** Allowing visitor to interact with the page - should not be used on public pages */
         public bool|Undefined $useSmallCookieConsentModal = Undefined::Value,

@@ -76,7 +76,7 @@ class ApiException extends RuntimeException implements UptimeRobotException
             $status === 401 => new AuthenticationException(...$arguments),
             $status === 403 => new ForbiddenException(...$arguments),
             $status === 404 => new NotFoundException(...$arguments),
-            $status === 409 => new ConflictException(...$arguments),
+            $status === 409 => new ConflictException(...$arguments, existingMonitorId: $details->existingMonitorId),
             $status === 422 => new ValidationException(...$arguments),
             $status === 429 => new RateLimitException(
                 ...$arguments,

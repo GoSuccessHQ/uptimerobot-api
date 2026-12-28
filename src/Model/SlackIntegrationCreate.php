@@ -17,23 +17,22 @@ final readonly class SlackIntegrationCreate implements IntegrationCreate
     public function __construct(
         /** The Slack incoming webhook URL. */
         public string $webhookUrl,
-        /**
-         * The channel, e.g. #alerts, as the official Terraform provider documents it; the specification describes it not at all, but requires it on create. The provider leaves it out when it is not configured (not verified live); an empty string names no channel.
-         */
-        public string $customValue,
         /** The friendly name of the integration */
         public string|Undefined $friendlyName = Undefined::Value,
         /** Which status changes of its monitors the integration is alerted of. */
         public NotificationEvent|Undefined $enableNotificationsFor = Undefined::Value,
         /** Send a notification about SSL & Domain expiry */
         public bool|Undefined $sslExpirationReminder = Undefined::Value,
+        /**
+         * The channel, e.g. #alerts, as the official Terraform provider documents it; the specification does not describe it. Leave it out for none, as the provider does when it is not configured (not verified live). At most 255 characters, according to the specification.
+         */
+        public string|Undefined $customValue = Undefined::Value,
     ) {}
 
     public function toArray(): array
     {
         $data = [];
         $data['webhookURL'] = $this->webhookUrl;
-        $data['customValue'] = $this->customValue;
 
         if (!$this->friendlyName instanceof Undefined) {
             $data['friendlyName'] = $this->friendlyName;
@@ -45,6 +44,10 @@ final readonly class SlackIntegrationCreate implements IntegrationCreate
 
         if (!$this->sslExpirationReminder instanceof Undefined) {
             $data['sslExpirationReminder'] = $this->sslExpirationReminder;
+        }
+
+        if (!$this->customValue instanceof Undefined) {
+            $data['customValue'] = $this->customValue;
         }
 
         return ['type' => self::TYPE, 'data' => Json::map($data)];

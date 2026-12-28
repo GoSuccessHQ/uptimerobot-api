@@ -17,10 +17,6 @@ final readonly class WebhookIntegrationCreate implements IntegrationCreate
     public function __construct(
         /** The URL the webhook calls. */
         public string $urlToNotify,
-        /**
-         * The body the webhook sends, e.g. a JSON template such as {"message": "Alert: $monitorURL is $alertType"}, as the official Terraform provider's acceptance tests send it.
-         */
-        public string $postValue,
         /** The friendly name of the integration */
         public string|Undefined $friendlyName = Undefined::Value,
         /** Which status changes of its monitors the integration is alerted of. */
@@ -29,6 +25,10 @@ final readonly class WebhookIntegrationCreate implements IntegrationCreate
         public bool|Undefined $sslExpirationReminder = Undefined::Value,
         /** Whether postValue is sent as a query string. */
         public bool|Undefined $sendAsQueryString = Undefined::Value,
+        /**
+         * The body the webhook sends, e.g. a JSON template such as {"message": "Alert: $monitorURL is $alertType"}, as the official Terraform provider's acceptance tests send it.
+         */
+        public string|Undefined $postValue = Undefined::Value,
         /** Whether postValue is sent as a JSON body. */
         public bool|Undefined $sendAsJson = Undefined::Value,
         /** Whether postValue is sent as form parameters. */
@@ -45,7 +45,6 @@ final readonly class WebhookIntegrationCreate implements IntegrationCreate
     {
         $data = [];
         $data['urlToNotify'] = $this->urlToNotify;
-        $data['postValue'] = $this->postValue;
 
         if (!$this->friendlyName instanceof Undefined) {
             $data['friendlyName'] = $this->friendlyName;
@@ -61,6 +60,10 @@ final readonly class WebhookIntegrationCreate implements IntegrationCreate
 
         if (!$this->sendAsQueryString instanceof Undefined) {
             $data['sendAsQueryString'] = $this->sendAsQueryString;
+        }
+
+        if (!$this->postValue instanceof Undefined) {
+            $data['postValue'] = $this->postValue;
         }
 
         if (!$this->sendAsJson instanceof Undefined) {

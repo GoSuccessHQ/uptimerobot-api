@@ -6,6 +6,7 @@ namespace GoSuccess\UptimeRobot\Tests\Unit\Exception;
 
 use GoSuccess\UptimeRobot\Exception\ApiException;
 use GoSuccess\UptimeRobot\Exception\AuthenticationException;
+use GoSuccess\UptimeRobot\Exception\ConflictException;
 use GoSuccess\UptimeRobot\Exception\ErrorDetails;
 use GoSuccess\UptimeRobot\Exception\NotFoundException;
 use GoSuccess\UptimeRobot\Exception\RateLimitException;
@@ -18,6 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ApiException::class)]
+#[CoversClass(ConflictException::class)]
 #[CoversClass(ErrorDetails::class)]
 #[CoversClass(RateLimitException::class)]
 final class ApiExceptionTest extends TestCase
@@ -69,6 +71,29 @@ final class ApiExceptionTest extends TestCase
         self::assertInstanceOf(NotFoundException::class, $exception);
         self::assertInstanceOf(UptimeRobotException::class, $exception);
         self::assertSame('DELETE https://api.uptimerobot.com/v3/monitors/1 failed with HTTP 404 Not Found: Monitor not found (000-004)', $exception->getMessage());
+    }
+
+    #[DataProvider('conflictBodies')]
+    public function testNamesTheMonitorOfAConflict(string $body, ?int $existingMonitorId): void
+    {
+        $exception = ApiException::fromResponse(new Response(409, $body), $this->request());
+
+        self::assertInstanceOf(ConflictException::class, $exception);
+        self::assertSame($existingMonitorId, $exception->existingMonitorId);
+    }
+
+    /**
+     * @return iterable<string, array{string, int|null}>
+     */
+    public static function conflictBodies(): iterable
+    {
+        // As the specification describes them (not verified live).
+        yield 'already tracked provider' => ['{"message":"Already tracked.","code":"026-022","existingMonitorId":805000001}', 805000001];
+        yield 'duplicate monitor' => ['{"message":"Monitor already exists.","code":"009-011"}', null];
+
+        // Defensive fallbacks.
+        yield 'unreadable ID' => ['{"message":"Already tracked.","code":"026-022","existingMonitorId":{}}', null];
+        yield 'plain text' => ['Conflict', null];
     }
 
     public function testMapsAnInvalidKeyToAuthenticationException(): void

@@ -6,6 +6,7 @@ namespace GoSuccess\UptimeRobot\Tests\Unit\Resource;
 
 use GoSuccess\UptimeRobot\Enum\ThirdPartyProviderComponentStatus;
 use GoSuccess\UptimeRobot\Enum\ThirdPartyServiceState;
+use GoSuccess\UptimeRobot\Http\Request;
 use GoSuccess\UptimeRobot\Http\Response;
 use GoSuccess\UptimeRobot\Resource\ThirdPartyProviderResource;
 use GoSuccess\UptimeRobot\Tests\Support\MockHttpClient;
@@ -15,12 +16,52 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The catalog of the providers a third party service monitor tracks, with the
- * payloads the specifications of November 9 and 16, 2026 describe (not verified
- * live).
+ * payloads the specifications of November 9 and 16 and December 21, 2026
+ * describe (not verified live).
  */
 #[CoversClass(ThirdPartyProviderResource::class)]
 final class ThirdPartyProviderResourceTest extends TestCase
 {
+    public function testListsOnePageOfTheCatalog(): void
+    {
+        $http = new MockHttpClient(new Response(200, '{"data":[{"id":7,"name":"GitLab","isTracked":false},{"id":4317,"name":"GitHub","isTracked":true}],"nextCursorId":4317}'));
+
+        $page = self::client($http)->thirdPartyProviders->list(cursor: 5, limit: 2);
+
+        self::assertSame('https://api.uptimerobot.com/v3/third-party-providers/catalog?cursor=5&limit=2', $http->requests[0]->uri);
+        self::assertCount(2, $page->items);
+        self::assertSame(4317, $page->items[1]->id);
+        self::assertSame('GitHub', $page->items[1]->name);
+        self::assertTrue($page->items[1]->isTracked);
+        self::assertSame(4317, $page->next);
+        self::assertTrue($page->hasMore);
+    }
+
+    /**
+     * The specification warns that a page may be empty although more follow.
+     */
+    public function testReadsTheWholeCatalogPastAnEmptyPage(): void
+    {
+        $http = new MockHttpClient(
+            new Response(200, '{"data":[{"id":7,"name":"GitLab","isTracked":false}],"nextCursorId":100}'),
+            new Response(200, '{"data":[],"nextCursorId":200}'),
+            new Response(200, '{"data":[{"id":4317,"name":"GitHub","isTracked":true}],"nextCursorId":null}'),
+        );
+
+        $names = [];
+
+        foreach (self::client($http)->thirdPartyProviders->all() as $provider) {
+            $names[] = $provider->name;
+        }
+
+        self::assertSame(['GitLab', 'GitHub'], $names);
+        self::assertSame([
+            'https://api.uptimerobot.com/v3/third-party-providers/catalog',
+            'https://api.uptimerobot.com/v3/third-party-providers/catalog?cursor=100',
+            'https://api.uptimerobot.com/v3/third-party-providers/catalog?cursor=200',
+        ], array_map(static fn(Request $request): string => $request->uri, $http->requests));
+    }
+
     public function testSearchesTheCatalogByName(): void
     {
         $http = new MockHttpClient(new Response(200, '{"data":[{"id":4317,"name":"GitHub","logoUrl":null,"statusPageUrl":"https://www.githubstatus.com",'

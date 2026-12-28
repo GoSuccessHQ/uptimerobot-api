@@ -139,6 +139,8 @@ The account the API key belongs to: its plan and its alert contacts.
 
 The catalog of the providers a THIRD_PARTY_SERVICE monitor can track, with their state and components.
 
+- [`list()`](thirdPartyProviders/list.md) — List third-party providers
+- [`all()`](thirdPartyProviders/all.md) — Iterate lazily over every item of list(), across all pages
 - [`search()`](thirdPartyProviders/search.md) — Search third-party providers
 - [`get()`](thirdPartyProviders/get.md) — Get a third-party provider
 - [`searchComponents()`](thirdPartyProviders/searchComponents.md) — Search the components of a third-party provider

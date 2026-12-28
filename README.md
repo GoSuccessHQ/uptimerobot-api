@@ -8,7 +8,7 @@ A modern, strongly-typed, **dependency-free** PHP client for the
 - **Fully typed**: `final readonly` models, native enums, a request model for
   each monitor type and each integration type, and generics-annotated
   pagination for every endpoint, checked with PHPStan at the highest level.
-- **Complete**: all 61 operations of the specification, from monitors and their
+- **Complete**: all 72 operations of the specification, from monitors and their
   statistics to incidents, status pages, alert contacts and integrations.
 - **Zero Composer dependencies**: a self-contained cURL transport (only
   `ext-curl` and `ext-json` are required), pluggable through a small interface.
@@ -250,6 +250,28 @@ $uptimeRobot->monitors->create(new ThirdPartyServiceMonitorCreate(
 ));
 ```
 
+For a provider the account already tracks, the last call changes nothing and
+returns the existing monitor. To tell the two apart, pass `createOnly: true` to
+`ThirdPartyServiceSettings`: a new monitor then has `created` set to `true`, and
+an existing one raises a `ConflictException` that names it (according to the
+specification; not verified live):
+
+```php
+use GoSuccess\UptimeRobot\Exception\ConflictException;
+
+try {
+    $monitor = $uptimeRobot->monitors->create(new ThirdPartyServiceMonitorCreate(
+        new ThirdPartyServiceMonitorConfig(new ThirdPartyServiceSettings(providerId: 4317, createOnly: true)),
+    ));
+} catch (ConflictException $e) {
+    if ($e->existingMonitorId === null) {
+        throw $e;  // another conflict
+    }
+
+    $monitor = $uptimeRobot->monitors->get($e->existingMonitorId);
+}
+```
+
 A new monitor reports the status `STARTED` until its first check and, unless
 they were set, the `authType` `HTTP_BASIC` with empty credentials and the
 `httpMethodType` `null`, whatever its type. A heartbeat monitor reports the
@@ -273,6 +295,11 @@ specification allows `url` to be `null`.
 // The catalog of the providers, by the name of a provider or a component.
 foreach ($uptimeRobot->thirdPartyProviders->search('github') as $provider) {
     echo $provider->id, ' ', $provider->name, $provider->isTracked ? ' (tracked)' : '', PHP_EOL;
+}
+
+// Or all of them, ascending by ID.
+foreach ($uptimeRobot->thirdPartyProviders->all() as $provider) {
+    echo $provider->id, ' ', $provider->name, PHP_EOL;
 }
 
 // One provider with its tree of components, whose IDs go into trackedComponentIds.
@@ -796,7 +823,7 @@ use GoSuccess\UptimeRobot\Model\WebhookIntegrationCreate;
 
 $slack = $uptimeRobot->integrations->create(new SlackIntegrationCreate(
     webhookUrl: 'https://hooks.slack.com/services/T000/B000/XXXX',
-    customValue: '#alerts',  // the channel; '' for none
+    customValue: '#alerts',  // the channel; optional
     friendlyName: 'Ops channel',
     enableNotificationsFor: NotificationEvent::UpAndDown,
 ));
@@ -938,12 +965,12 @@ foreach ($uptimeRobot->monitors->all(name: 'shop') as $monitor) {
 
 The cursor is an `int`, and an opaque string for incidents. `all()` asks for
 200 monitors per page, the most the API allows, and 200 incidents and 100
-comments, the most the specification allows; the other lists have no page
-size. Breaking out of the
+comments, the most the specification allows; the other lists keep the
+default page size of the API unless you pass a `limit`. Breaking out of the
 loop early saves the remaining requests. The monitor list reports a next page
 after every full page, even when nothing follows, so the last request of
-`all()` may return an empty page (verified live). The activity log, the alerts
-of an incident and the contacts of `user` are plain lists.
+`all()` may return an empty page (verified live). The contacts of `user`
+are plain lists.
 
 ## Error handling
 
@@ -957,7 +984,7 @@ typed exceptions:
 | 401 | `AuthenticationException` |
 | 403 | `ForbiddenException` |
 | 404 | `NotFoundException` |
-| 409 | `ConflictException` |
+| 409 | `ConflictException` (with `$existingMonitorId`) |
 | 422 | `ValidationException` |
 | 429 | `RateLimitException` (with `$retryAfter`) |
 | 5xx | `ServerException` |

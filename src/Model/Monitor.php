@@ -129,6 +129,10 @@ final readonly class Monitor implements ResponseModel
         public ?int $groupId = null,
         /** @var array<array-key, string> */
         public array $customFields = [],
+        /**
+         * True after creating a third-party service monitor with createOnly; null in every other response, including one that created a monitor without createOnly (according to the specification; not verified live).
+         */
+        public ?bool $created = null,
     ) {}
 
     public static function fromArray(array $data): static
@@ -181,6 +185,7 @@ final readonly class Monitor implements ResponseModel
             apiKey: Cast::string($data['apiKey'] ?? null),
             groupId: Cast::int($data['groupId'] ?? null),
             customFields: Cast::mapOf($data['customFields'] ?? null, Cast::string(...)),
+            created: Cast::bool($data['created'] ?? null),
         );
     }
 }

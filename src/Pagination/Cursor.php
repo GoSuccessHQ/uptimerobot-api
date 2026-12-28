@@ -11,7 +11,8 @@ use GoSuccess\UptimeRobot\Model\Cast;
  * Builds pages from the two ways UptimeRobot reports the cursor of the next
  * page. The generated list methods read the items and call one of these.
  *
- * The cursor is the ID of the last item on the page (verified live), so its
+ * The cursor is an ID, that of the last item on the page wherever it was
+ * verified live (an empty page of the provider catalog may have one too), so its
  * type follows the list: an int for most, a numeric string for incidents,
  * whose IDs exceed the range JavaScript numbers hold exactly.
  *
@@ -71,7 +72,8 @@ final class Cursor
 
     /**
      * `{"data": [...], "nextCursorId": 42}`, with null on the last page; only
-     * GET /tags reports its cursor like this.
+     * GET /tags and GET /third-party-providers/catalog report their cursor like
+     * this.
      *
      * @template T
      *

@@ -1645,7 +1645,31 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/MonitorDto"
+                                    "$ref": "#/components/schemas/CreateMonitorResponseDto"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "A duplicate monitor already exists (009-011), or the account already tracks the third party service and createOnly was true (026-022).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiErrorResponseDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "existingMonitorId": {
+                                                    "type": "integer",
+                                                    "minimum": 1,
+                                                    "description": "Present only for 026-022. Identifies the monitor already tracking the provider on this account."
+                                                }
+                                            }
+                                        }
+                                    ]
                                 }
                             }
                         }
@@ -4653,6 +4677,68 @@
                 ]
             }
         },
+        "/third-party-providers/catalog": {
+            "get": {
+                "description": "Browse available providers by increasing ID without a search term. Continue with nextCursorId until it is null, even after an empty page. isTracked applies to the current account. Use the provider detail endpoint to list components.",
+                "operationId": "ThirdPartyProvidersController_listCatalog",
+                "parameters": [
+                    {
+                        "name": "limit",
+                        "required": false,
+                        "in": "query",
+                        "description": "Maximum providers in a page.",
+                        "schema": {
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 100,
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "required": false,
+                        "in": "query",
+                        "description": "Exclusive nextCursorId from the previous page. Omit for the first page.",
+                        "schema": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ThirdPartyProviderPageDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "An error response. `code` is a stable error code; see \"Error codes\" in the API description. Fall back to the HTTP status for a code you do not know.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiErrorResponseDto"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "List third-party providers",
+                "tags": [
+                    "Third-party providers"
+                ]
+            }
+        },
         "/third-party-providers/{id}": {
             "get": {
                 "description": "Returns one third-party provider by its numeric id, with its current state and its component tree. Components carry their own id, name and status, and list their children.",
@@ -4776,7 +4862,7 @@
     },
     "info": {
         "title": "UptimeRobot API",
-        "description": "## Error codes\n\nEvery error response carries a `code`. Branch on `code`, not on the message text.\n\n**Error code stability policy.** A listed code never changes meaning and is never removed; it can only be deprecated. Expect that new codes may be added at any time: when you receive a code you do not know, fall back to the HTTP status.\n\n| Code | HTTP status | Meaning |\n| --- | --- | --- |\n| `000-003` | 403 | The feature this request uses is not included in the plan of the account. The message names the feature. |\n| `000-004` | 404 | The requested resource does not exist or is not visible to you. |\n| `000-005` | 401 | The API key is missing, invalid or expired. |\n| `000-006` | 403 | The API key is valid but is not allowed to access this resource or perform this action. |\n| `000-009` | 422 | The request is well-formed but cannot be processed in the current state. The message says why. |\n| `000-012` | 400 | The request is malformed or a field is invalid. The message names what to fix. |\n| `000-013` | 413, 415, 500 | An unexpected server error (500). Also returned with any other status that has no generic code of its own, such as 413 (request body too large) or 415 (unsupported content type); branch on the HTTP status for those. A 500 may succeed if retried later. |\n| `000-014` | 429 | Too many requests. Wait for the number of seconds in the Retry-After header before retrying. |\n| `000-015` | 503 | Incident history is temporarily unavailable. Retry later rather than reading the absence of data as no downtime. |\n| `000-016` | 409 | The request conflicts with the current state of the resource, for example a duplicate. |\n| `000-017` | 502 | An upstream service we depend on failed. Retrying later may succeed. |\n| `000-018` | 503 | The service is temporarily unavailable. Retry later. |\n| `000-019` | 504 | An upstream service we depend on timed out. Retrying later may succeed. |\n| `003-001` | 401 | A request that changes data was refused. If the API key is read-only, use the main API key; if the user has no write rights in the account, an account admin has to grant them. |\n| `003-005` | 401 | The API key is missing or not valid: it was not sent, is mistyped, was regenerated, or belongs to a deleted account. |\n| `003-008` | 403 | The request needs an active subscription and the account has none. |\n| `009-001` | 403 | The monitor URL is blocklisted and cannot be monitored. |\n| `009-002` | 403 | The monitoring interval is shorter than the plan allows. Use a longer interval. |\n| `009-003` | 403 | The plan has reached its maximum number of monitors. |\n| `009-005` | 403 | The request uses settings that need a paid plan. |\n| `009-010` | 400 | The URL is not valid for this monitor type. |\n| `009-011` | 409 | A monitor like this one already exists on the account. |\n| `009-012` | 400 | The custom fields are invalid. The message names what to fix. |\n| `009-013` | 403 | Custom fields are not available on the plan. |\n| `009-014` | 403 | Monitoring from multiple regions is not available on the plan. |\n| `009-015` | 400 | A monitor cannot change its type after it is created. |\n| `009-016` | 400 | A config field is not supported for this monitor type. The message names the field. |\n| `009-017` | 400 | One or more alert contacts in the request cannot be assigned from this account. |\n| `009-019` | 400 | The storm protection setting id in the request does not exist. The message names the id. |\n| `009-020` | 400 | A storm protection threshold is out of range. The message says which one and the allowed range. |\n| `009-022` | 403 | Visual comparison monitoring is not available on the plan. |\n| `009-030` | 403 | Choosing the region a monitor runs from is not available on the plan. |\n| `009-033` | 400 | A config field is reserved for internal use and cannot be set. |\n| `009-034` | 400 | The API assertions are invalid. The message names what to fix. |\n| `009-036` | 400 | portAlertCondition can only be set on PORT monitors. |\n| `009-039` | 400 | The filter selects more monitors than one bulk call acts on, and nothing was changed. Narrow the filter by group or tag and repeat the call. |\n| `009-042` | 400 | responseTimeThresholdMode \"auto\" is not available for this monitor or account. Keep the monitor on \"manual\" or \"off\". |\n| `009-043` | 400 | Threshold values were sent together with responseTimeThresholdMode \"auto\" or \"off\". Send the mode alone, or switch to \"manual\" to set values. |\n| `013-002` | 403 | The plan of the account allows no more status pages. Delete one or upgrade the plan. |\n| `013-006` | 400 | Monitors of this type cannot be added to a status page. The message lists the monitors. |\n| `013-008` | 403 | Manual monitor sorting on status pages is temporarily turned off. Choose another sort order. |\n| `013-009` | 400 | customSettings.monitorNames names monitors that are not on the status page. The message lists them. |\n| `013-010` | 400 | A memberMoves entry is invalid: its group or tag is not on the page, the monitor is not in it, or the position is out of range. The message says which. |\n| `013-011` | 400 | customSettings has an unknown key or a value of the wrong type or range. The message names the key. |\n| `013-015` | 409 | Another status page, active or paused, already uses this custom domain. Remove it from that page first, or contact support if that page is not yours. |\n| `021-001` | 409 | An integration with the same settings already exists. |\n| `021-002` | 403 | The integration is missing data it needs, so it cannot be created. Check the required fields for its type. |\n| `021-003` | 403 | This integration type is not available on the plan of the account. |\n| `021-005` | 404 | No integration has this ID. The ID may belong to a personal alert contact, which is managed under alert contacts. |\n| `021-047` | 404 | No personal alert contact has this ID. The ID may belong to an integration, which is managed under integrations. |\n| `026-006` | 403 | Third party service monitoring is not available on the Free plan. |\n| `026-008` | 400 | config.thirdPartyService.providerId is required to create a third party service. |\n| `026-009` | 400 | The third party service config is invalid. |\n| `026-016` | 404 | No third party service provider has this ID. |\n| `026-017` | 400 | Third party services cannot be created through this endpoint. |\n| `026-018` | 400 | Third party services cannot be paused or started in bulk. The message lists the offending monitors. |\n| `026-019` | 403 | The plan has used up its allowance of third party services. |",
+        "description": "## Error codes\n\nEvery error response carries a `code`. Branch on `code`, not on the message text.\n\n**Error code stability policy.** A listed code never changes meaning and is never removed; it can only be deprecated. Expect that new codes may be added at any time: when you receive a code you do not know, fall back to the HTTP status.\n\n| Code | HTTP status | Meaning |\n| --- | --- | --- |\n| `000-003` | 403 | The feature this request uses is not included in the plan of the account. The message names the feature. |\n| `000-004` | 404 | The requested resource does not exist or is not visible to you. |\n| `000-005` | 401 | The API key is missing, invalid or expired. |\n| `000-006` | 403 | The API key is valid but is not allowed to access this resource or perform this action. |\n| `000-009` | 422 | The request is well-formed but cannot be processed in the current state. The message says why. |\n| `000-012` | 400 | The request is malformed or a field is invalid. The message names what to fix. |\n| `000-013` | 413, 415, 500 | An unexpected server error (500). Also returned with any other status that has no generic code of its own, such as 413 (request body too large) or 415 (unsupported content type); branch on the HTTP status for those. A 500 may succeed if retried later. |\n| `000-014` | 429 | Too many requests. Wait for the number of seconds in the Retry-After header before retrying. |\n| `000-015` | 503 | Incident history is temporarily unavailable. Retry later rather than reading the absence of data as no downtime. |\n| `000-016` | 409 | The request conflicts with the current state of the resource, for example a duplicate. |\n| `000-017` | 502 | An upstream service we depend on failed. Retrying later may succeed. |\n| `000-018` | 503 | The service is temporarily unavailable. Retry later. |\n| `000-019` | 504 | An upstream service we depend on timed out. Retrying later may succeed. |\n| `003-001` | 401 | A request that changes data was refused. If the API key is read-only, use the main API key; if the user has no write rights in the account, an account admin has to grant them. |\n| `003-005` | 401 | The API key is missing or not valid: it was not sent, is mistyped, was regenerated, or belongs to a deleted account. |\n| `003-008` | 403 | The request needs an active subscription and the account has none. |\n| `009-001` | 403 | The monitor URL is blocklisted and cannot be monitored. |\n| `009-002` | 403 | The monitoring interval is shorter than the plan allows. Use a longer interval. |\n| `009-003` | 403 | The plan has reached its maximum number of monitors. |\n| `009-005` | 403 | The request uses settings that need a paid plan. |\n| `009-010` | 400 | The URL is not valid for this monitor type. |\n| `009-011` | 409 | A monitor like this one already exists on the account. |\n| `009-012` | 400 | The custom fields are invalid. The message names what to fix. |\n| `009-013` | 403 | Custom fields are not available on the plan. |\n| `009-014` | 403 | Monitoring from multiple regions is not available on the plan. |\n| `009-015` | 400 | A monitor cannot change its type after it is created. |\n| `009-016` | 400 | A config field is not supported for this monitor type. The message names the field. |\n| `009-017` | 400 | One or more alert contacts in the request cannot be assigned from this account. |\n| `009-019` | 400 | The storm protection setting id in the request does not exist. The message names the id. |\n| `009-020` | 400 | A storm protection threshold is out of range. The message says which one and the allowed range. |\n| `009-022` | 403 | Visual comparison monitoring is not available on the plan. |\n| `009-030` | 403 | Choosing the region a monitor runs from is not available on the plan. |\n| `009-033` | 400 | A config field is reserved for internal use and cannot be set. |\n| `009-034` | 400 | The API assertions are invalid. The message names what to fix. |\n| `009-036` | 400 | portAlertCondition can only be set on PORT monitors. |\n| `009-039` | 400 | The filter selects more monitors than one bulk call acts on, and nothing was changed. Narrow the filter by group or tag and repeat the call. |\n| `009-042` | 400 | responseTimeThresholdMode \"auto\" is not available for this monitor or account. Keep the monitor on \"manual\" or \"off\". |\n| `009-043` | 400 | Threshold values were sent together with responseTimeThresholdMode \"auto\" or \"off\". Send the mode alone, or switch to \"manual\" to set values. |\n| `013-002` | 403 | The plan of the account allows no more status pages. Delete one or upgrade the plan. |\n| `013-006` | 400 | Monitors of this type cannot be added to a status page. The message lists the monitors. |\n| `013-008` | 403 | Manual monitor sorting on status pages is temporarily turned off. Choose another sort order. |\n| `013-009` | 400 | customSettings.monitorNames names monitors that are not on the status page. The message lists them. |\n| `013-010` | 400 | A memberMoves entry is invalid: its group or tag is not on the page, the monitor is not in it, or the position is out of range. The message says which. |\n| `013-011` | 400 | customSettings has an unknown key or a value of the wrong type or range. The message names the key. |\n| `013-015` | 409 | Another status page, active or paused, already uses this custom domain. Remove it from that page first, or contact support if that page is not yours. |\n| `021-001` | 409 | An integration with the same settings already exists. |\n| `021-002` | 403 | The integration is missing data it needs, so it cannot be created. Check the required fields for its type. |\n| `021-003` | 403 | This integration type is not available on the plan of the account. |\n| `021-005` | 404 | No integration has this ID. The ID may belong to a personal alert contact, which is managed under alert contacts. |\n| `021-047` | 404 | No personal alert contact has this ID. The ID may belong to an integration, which is managed under integrations. |\n| `026-006` | 403 | Third party service monitoring is not available on the Free plan. |\n| `026-008` | 400 | config.thirdPartyService.providerId is required to create a third party service. |\n| `026-009` | 400 | The third party service config is invalid. |\n| `026-016` | 404 | No third party service provider has this ID. |\n| `026-017` | 400 | Third party services cannot be created through this endpoint. |\n| `026-018` | 400 | Third party services cannot be paused or started in bulk. The message lists the offending monitors. |\n| `026-019` | 403 | The plan has used up its allowance of third party services. |\n| `026-022` | 409 | A create-only request named a third party service the account already tracks. |",
         "version": "3.0",
         "contact": {}
     },
@@ -4884,7 +4970,8 @@
                             "026-016",
                             "026-017",
                             "026-018",
-                            "026-019"
+                            "026-019",
+                            "026-022"
                         ]
                     },
                     "message": {
@@ -11623,6 +11710,11 @@
                         "example": 4317,
                         "description": "The provider to track: isdown's numeric provider id, as returned by the third-party provider catalog."
                     },
+                    "createOnly": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "When true, a new monitor returns created=true and an already tracked provider returns 409 (026-022). By default the existing monitor is returned unchanged."
+                    },
                     "trackedComponentIds": {
                         "nullable": true,
                         "example": [
@@ -11682,6 +11774,12 @@
                             }
                         ]
                     },
+                    "groupId": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "example": 42,
+                        "description": "An existing group on this account. Requires monitor groups for a nonzero ID. Omit or send 0 for the default group."
+                    },
                     "assignedAlertContacts": {
                         "description": "Alert contacts to be assigned to the monitor. Omit to inherit the account default contact.",
                         "type": "array",
@@ -11693,6 +11791,1318 @@
                 "required": [
                     "type",
                     "config"
+                ]
+            },
+            "CreateMonitorResponseDto": {
+                "type": "object",
+                "properties": {
+                    "type": {},
+                    "interval": {
+                        "type": "number",
+                        "minimum": 15,
+                        "exclusiveMinimum": false,
+                        "maximum": 2678400,
+                        "exclusiveMaximum": false
+                    },
+                    "sslBrand": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "sslExpiryDateTime": {
+                        "oneOf": [
+                            {},
+                            {
+                                "type": "string"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "domainExpireDate": {
+                        "oneOf": [
+                            {},
+                            {
+                                "type": "string"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "checkSSLErrors": {
+                        "type": "boolean"
+                    },
+                    "sslExpirationReminder": {
+                        "type": "boolean",
+                        "nullable": true
+                    },
+                    "domainExpirationReminder": {
+                        "type": "boolean",
+                        "nullable": true
+                    },
+                    "followRedirections": {
+                        "type": "boolean"
+                    },
+                    "authType": {
+                        "nullable": true
+                    },
+                    "httpUsername": {
+                        "type": "string"
+                    },
+                    "httpPassword": {
+                        "type": "string"
+                    },
+                    "customHttpHeaders": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "oneOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "number"
+                                }
+                            ]
+                        },
+                        "nullable": true
+                    },
+                    "httpMethodType": {
+                        "nullable": true
+                    },
+                    "successHttpResponseCodes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "timeout": {
+                        "type": "number",
+                        "minimum": 0,
+                        "exclusiveMinimum": false,
+                        "maximum": 90,
+                        "exclusiveMaximum": false,
+                        "nullable": true
+                    },
+                    "postValueData": {
+                        "oneOf": [
+                            {
+                                "oneOf": [
+                                    {
+                                        "oneOf": [
+                                            {
+                                                "type": "string"
+                                            },
+                                            {
+                                                "type": "number"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "object",
+                                        "additionalProperties": {}
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "array",
+                                "items": {}
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "postValueType": {
+                        "type": "string",
+                        "enum": [
+                            "KEY_VALUE",
+                            "RAW_JSON"
+                        ],
+                        "x-enumNames": [
+                            "KEY_VALUE",
+                            "RAW_JSON"
+                        ],
+                        "nullable": true
+                    },
+                    "port": {
+                        "type": "number",
+                        "minimum": 0,
+                        "exclusiveMinimum": false,
+                        "maximum": 65535,
+                        "exclusiveMaximum": false,
+                        "nullable": true
+                    },
+                    "portAlertCondition": {},
+                    "gracePeriod": {
+                        "type": "number",
+                        "minimum": 0,
+                        "exclusiveMinimum": false,
+                        "maximum": 86400,
+                        "exclusiveMaximum": false,
+                        "nullable": true
+                    },
+                    "keywordValue": {
+                        "type": "string",
+                        "minLength": 0,
+                        "maxLength": 500,
+                        "nullable": true
+                    },
+                    "keywordCaseType": {
+                        "oneOf": [
+                            {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 0
+                            },
+                            {
+                                "type": "number",
+                                "minimum": 1,
+                                "maximum": 1
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "keywordType": {
+                        "nullable": true
+                    },
+                    "responseTimeThreshold": {
+                        "type": "number"
+                    },
+                    "responseTimeThresholdMode": {
+                        "description": "How the slow-response threshold is set: 'off', 'manual' or 'auto'. Derived from the auto-threshold rows, never from the threshold value. Present on the single-monitor and list reads; absent on responses that embed monitors (groups, maintenance windows, incidents, bulk results), where absent means not loaded, not 'off'.",
+                        "type": "string",
+                        "enum": [
+                            "off",
+                            "manual",
+                            "auto"
+                        ]
+                    },
+                    "autoThresholds": {
+                        "description": "Per-region auto state, keyed by region code. Present together with responseTimeThresholdMode and empty ({}) unless the monitor is in auto mode. thresholdMs mirrors regionalData.THRESHOLD; manualFallback is the value the region keeps on a switch to manual without an explicit value.",
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                                "status": {
+                                    "type": "string",
+                                    "enum": [
+                                        "learning",
+                                        "ready",
+                                        "stale"
+                                    ]
+                                },
+                                "thresholdMs": {
+                                    "type": "integer",
+                                    "nullable": true
+                                },
+                                "usualMs": {
+                                    "type": "integer",
+                                    "nullable": true
+                                },
+                                "daysCollected": {
+                                    "type": "integer"
+                                },
+                                "readyAt": {
+                                    "nullable": true
+                                },
+                                "computedAt": {
+                                    "nullable": true
+                                },
+                                "cappedByTimeout": {
+                                    "type": "boolean"
+                                },
+                                "cappedBelowUsual": {
+                                    "type": "boolean"
+                                },
+                                "manualFallback": {
+                                    "type": "integer"
+                                }
+                            },
+                            "required": [
+                                "status",
+                                "thresholdMs",
+                                "usualMs",
+                                "daysCollected",
+                                "readyAt",
+                                "computedAt",
+                                "cappedByTimeout",
+                                "cappedBelowUsual",
+                                "manualFallback"
+                            ]
+                        }
+                    },
+                    "config": {
+                        "type": "object",
+                        "properties": {
+                            "dnsRecords": {
+                                "type": "object",
+                                "properties": {
+                                    "CNAME": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "MX": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "NS": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "A": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "AAAA": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "TXT": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "SRV": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "PTR": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "SOA": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "SPF": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "DNSKEY": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "DS": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "NSEC": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "NSEC3": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            },
+                            "apiAssertions": {
+                                "oneOf": [
+                                    {
+                                        "type": "object",
+                                        "properties": {
+                                            "logic": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "AND",
+                                                    "OR"
+                                                ]
+                                            },
+                                            "checks": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "property": {
+                                                            "type": "string"
+                                                        },
+                                                        "comparison": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "equals",
+                                                                "not_equals",
+                                                                "contains",
+                                                                "not_contains",
+                                                                "greater_than",
+                                                                "less_than",
+                                                                "is_null",
+                                                                "is_not_null",
+                                                                "is_string",
+                                                                "is_number",
+                                                                "is_boolean",
+                                                                "is_array",
+                                                                "is_object",
+                                                                "is_empty",
+                                                                "is_not_empty",
+                                                                "length_equals",
+                                                                "length_not_equals",
+                                                                "length_greater_than",
+                                                                "length_less_than",
+                                                                "exists",
+                                                                "not_exists"
+                                                            ],
+                                                            "x-enumNames": [
+                                                                "EQUALS",
+                                                                "NOT_EQUALS",
+                                                                "CONTAINS",
+                                                                "NOT_CONTAINS",
+                                                                "GREATER_THAN",
+                                                                "LESS_THAN",
+                                                                "IS_NULL",
+                                                                "IS_NOT_NULL",
+                                                                "IS_STRING",
+                                                                "IS_NUMBER",
+                                                                "IS_BOOLEAN",
+                                                                "IS_ARRAY",
+                                                                "IS_OBJECT",
+                                                                "IS_EMPTY",
+                                                                "IS_NOT_EMPTY",
+                                                                "LENGTH_EQUALS",
+                                                                "LENGTH_NOT_EQUALS",
+                                                                "LENGTH_GREATER_THAN",
+                                                                "LENGTH_LESS_THAN",
+                                                                "EXISTS",
+                                                                "NOT_EXISTS"
+                                                            ]
+                                                        },
+                                                        "target": {},
+                                                        "id": {
+                                                            "oneOf": [
+                                                                {
+                                                                    "type": "string",
+                                                                    "maxLength": 128
+                                                                },
+                                                                {
+                                                                    "type": "integer",
+                                                                    "minimum": -9007199254740991,
+                                                                    "exclusiveMinimum": false,
+                                                                    "maximum": 9007199254740991,
+                                                                    "exclusiveMaximum": false
+                                                                }
+                                                            ]
+                                                        },
+                                                        "index": {
+                                                            "type": "integer",
+                                                            "minimum": 0,
+                                                            "exclusiveMinimum": false,
+                                                            "maximum": 9007199254740991,
+                                                            "exclusiveMaximum": false
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "property",
+                                                        "comparison"
+                                                    ]
+                                                }
+                                            }
+                                        },
+                                        "required": [
+                                            "logic",
+                                            "checks"
+                                        ]
+                                    },
+                                    {
+                                        "type": "object",
+                                        "properties": {}
+                                    }
+                                ]
+                            },
+                            "sslExpirationPeriodDays": {
+                                "type": "array",
+                                "maxItems": 10,
+                                "items": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "exclusiveMinimum": false,
+                                    "maximum": 365,
+                                    "exclusiveMaximum": false
+                                }
+                            },
+                            "udp": {
+                                "type": "object",
+                                "properties": {
+                                    "payload": {
+                                        "type": "string"
+                                    },
+                                    "packetLossThreshold": {
+                                        "type": "number"
+                                    }
+                                },
+                                "required": [
+                                    "packetLossThreshold"
+                                ]
+                            },
+                            "ipVersion": {
+                                "type": "string",
+                                "enum": [
+                                    "ipv4Only",
+                                    "ipv6Only"
+                                ]
+                            },
+                            "applicationErrorRetries": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "exclusiveMinimum": false,
+                                "maximum": 3,
+                                "exclusiveMaximum": false
+                            },
+                            "visualComparison": {
+                                "type": "object",
+                                "properties": {
+                                    "sensitivityThreshold": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "exclusiveMinimum": false,
+                                        "maximum": 100,
+                                        "exclusiveMaximum": false
+                                    },
+                                    "viewport": {
+                                        "type": "string",
+                                        "enum": [
+                                            "desktop",
+                                            "mobile"
+                                        ]
+                                    },
+                                    "areaCoordinates": {
+                                        "type": "object",
+                                        "properties": {
+                                            "percentX": {
+                                                "type": "number",
+                                                "minimum": 0,
+                                                "exclusiveMinimum": false,
+                                                "maximum": 100,
+                                                "exclusiveMaximum": false
+                                            },
+                                            "percentY": {
+                                                "type": "number",
+                                                "minimum": 0,
+                                                "exclusiveMinimum": false,
+                                                "maximum": 100,
+                                                "exclusiveMaximum": false
+                                            },
+                                            "percentWidth": {
+                                                "type": "number",
+                                                "minimum": 0,
+                                                "exclusiveMinimum": false,
+                                                "maximum": 100,
+                                                "exclusiveMaximum": false
+                                            },
+                                            "percentHeight": {
+                                                "type": "number",
+                                                "minimum": 0,
+                                                "exclusiveMinimum": false,
+                                                "maximum": 100,
+                                                "exclusiveMaximum": false
+                                            }
+                                        },
+                                        "required": [
+                                            "percentX",
+                                            "percentY",
+                                            "percentWidth",
+                                            "percentHeight"
+                                        ]
+                                    },
+                                    "refreshBaseline": {
+                                        "type": "boolean"
+                                    },
+                                    "userBaselinePath": {
+                                        "type": "string"
+                                    },
+                                    "lastCheckBaselinePath": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "sensitivityThreshold",
+                                    "viewport"
+                                ]
+                            },
+                            "thirdPartyService": {
+                                "type": "object",
+                                "properties": {
+                                    "trackedComponentIds": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        },
+                                        "nullable": true
+                                    },
+                                    "currentState": {
+                                        "type": "string",
+                                        "enum": [
+                                            "operational",
+                                            "minor",
+                                            "major",
+                                            "maintenance"
+                                        ]
+                                    },
+                                    "needsReview": {
+                                        "type": "boolean"
+                                    },
+                                    "notify": {
+                                        "type": "object",
+                                        "properties": {
+                                            "severity": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "all",
+                                                    "major",
+                                                    "none"
+                                                ]
+                                            },
+                                            "incrementalUpdates": {
+                                                "type": "boolean"
+                                            }
+                                        },
+                                        "required": [
+                                            "severity",
+                                            "incrementalUpdates"
+                                        ]
+                                    },
+                                    "maintenanceNotificationsEnabled": {
+                                        "type": "boolean"
+                                    },
+                                    "providerId": {
+                                        "type": "integer",
+                                        "nullable": true
+                                    }
+                                },
+                                "required": [
+                                    "currentState",
+                                    "needsReview",
+                                    "notify",
+                                    "providerId"
+                                ]
+                            }
+                        },
+                        "nullable": true
+                    },
+                    "regionalData": {
+                        "type": "object",
+                        "properties": {
+                            "REGION": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string",
+                                    "enum": [
+                                        "na",
+                                        "eu",
+                                        "as",
+                                        "oc"
+                                    ],
+                                    "x-enumNames": [
+                                        "NorthAmerica",
+                                        "Europe",
+                                        "Asia",
+                                        "Oceania"
+                                    ]
+                                }
+                            },
+                            "MANUAL_SELECTED": {
+                                "type": "boolean"
+                            },
+                            "INFRASTRUCTURE": {
+                                "type": "string",
+                                "enum": [
+                                    "Legacy",
+                                    "New"
+                                ],
+                                "x-enumNames": [
+                                    "Legacy",
+                                    "New"
+                                ]
+                            },
+                            "THRESHOLD": {
+                                "type": "object",
+                                "additionalProperties": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "exclusiveMinimum": false,
+                                    "maximum": 60000,
+                                    "exclusiveMaximum": false
+                                }
+                            }
+                        },
+                        "required": [
+                            "REGION"
+                        ]
+                    },
+                    "heartbeatUrl": {
+                        "description": "Complete heartbeat ping URL for HEARTBEAT monitors; null for every other type",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "maintenanceWindows": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "exclusiveMinimum": false
+                                },
+                                "userId": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "exclusiveMinimum": false
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "interval": {
+                                    "type": "string",
+                                    "enum": [
+                                        "once",
+                                        "daily",
+                                        "weekly",
+                                        "monthly"
+                                    ],
+                                    "x-enumNames": [
+                                        "once",
+                                        "daily",
+                                        "weekly",
+                                        "monthly"
+                                    ]
+                                },
+                                "date": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "time": {
+                                    "type": "string",
+                                    "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$"
+                                },
+                                "duration": {
+                                    "type": "number",
+                                    "minimum": 1,
+                                    "exclusiveMinimum": false
+                                },
+                                "autoAddMonitors": {
+                                    "type": "boolean"
+                                },
+                                "monitorIds": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "number"
+                                    }
+                                },
+                                "days": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "number"
+                                    }
+                                },
+                                "status": {
+                                    "type": "string",
+                                    "enum": [
+                                        "active",
+                                        "paused"
+                                    ],
+                                    "x-enumNames": [
+                                        "active",
+                                        "paused"
+                                    ]
+                                },
+                                "created": {
+                                    "oneOf": [
+                                        {},
+                                        {
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "repeatEvery": {
+                                    "type": "integer"
+                                },
+                                "startDate": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "endDate": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "monthlyMode": {
+                                    "type": "string",
+                                    "enum": [
+                                        "days",
+                                        "weekday"
+                                    ],
+                                    "x-enumNames": [
+                                        "days",
+                                        "weekday"
+                                    ]
+                                },
+                                "monthWeekOrdinal": {
+                                    "type": "integer",
+                                    "nullable": true
+                                },
+                                "monthWeekday": {
+                                    "type": "integer",
+                                    "nullable": true
+                                },
+                                "nextMaintenanceStart": {
+                                    "oneOf": [
+                                        {},
+                                        {
+                                            "type": "string"
+                                        }
+                                    ],
+                                    "nullable": true
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "userId",
+                                "name",
+                                "interval",
+                                "date",
+                                "time",
+                                "duration",
+                                "autoAddMonitors",
+                                "monitorIds",
+                                "days",
+                                "status",
+                                "created",
+                                "repeatEvery",
+                                "startDate",
+                                "endDate",
+                                "monthlyMode",
+                                "monthWeekOrdinal",
+                                "monthWeekday"
+                            ]
+                        }
+                    },
+                    "psps": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "exclusiveMinimum": false
+                                },
+                                "friendlyName": {
+                                    "type": "string",
+                                    "minLength": 1
+                                },
+                                "customDomain": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "isPasswordSet": {
+                                    "type": "boolean"
+                                },
+                                "monitorIds": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "number"
+                                    },
+                                    "nullable": true
+                                },
+                                "tagIds": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "number"
+                                    }
+                                },
+                                "monitorsCount": {
+                                    "type": "number",
+                                    "nullable": true
+                                },
+                                "status": {},
+                                "urlKey": {
+                                    "type": "string",
+                                    "minLength": 1
+                                },
+                                "homepageLink": {
+                                    "type": "string",
+                                    "minLength": 3,
+                                    "nullable": true
+                                },
+                                "gaCode": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "shareAnalyticsConsent": {
+                                    "type": "boolean"
+                                },
+                                "useSmallCookieConsentModal": {
+                                    "type": "boolean"
+                                },
+                                "icon": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "noIndex": {
+                                    "type": "boolean"
+                                },
+                                "logo": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "hideUrlLinks": {
+                                    "type": "boolean"
+                                },
+                                "subscription": {
+                                    "type": "boolean"
+                                },
+                                "showCookieBar": {
+                                    "type": "boolean"
+                                },
+                                "pinnedAnnouncementId": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "exclusiveMinimum": false,
+                                    "nullable": true
+                                },
+                                "customSettings": {
+                                    "type": "object",
+                                    "properties": {
+                                        "font": {
+                                            "type": "object",
+                                            "properties": {
+                                                "family": {
+                                                    "type": "string",
+                                                    "nullable": true
+                                                }
+                                            },
+                                            "required": [
+                                                "family"
+                                            ],
+                                            "nullable": true
+                                        },
+                                        "page": {
+                                            "type": "object",
+                                            "properties": {
+                                                "layout": {
+                                                    "type": "string"
+                                                },
+                                                "theme": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "light",
+                                                        "dark"
+                                                    ]
+                                                },
+                                                "density": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "normal",
+                                                        "compact"
+                                                    ]
+                                                },
+                                                "showMonitorsUnderGroups": {
+                                                    "type": "boolean"
+                                                }
+                                            }
+                                        },
+                                        "colors": {
+                                            "type": "object",
+                                            "properties": {
+                                                "main": {
+                                                    "type": "string",
+                                                    "nullable": true
+                                                },
+                                                "text": {
+                                                    "type": "string",
+                                                    "nullable": true
+                                                },
+                                                "link": {
+                                                    "type": "string",
+                                                    "nullable": true
+                                                }
+                                            },
+                                            "required": [
+                                                "main",
+                                                "text",
+                                                "link"
+                                            ]
+                                        },
+                                        "features": {
+                                            "type": "object",
+                                            "properties": {
+                                                "showBars": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "true",
+                                                        "false"
+                                                    ],
+                                                    "nullable": true
+                                                },
+                                                "showUptimePercentage": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "true",
+                                                        "false"
+                                                    ],
+                                                    "nullable": true
+                                                },
+                                                "enableFloatingStatus": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "true",
+                                                        "false"
+                                                    ],
+                                                    "nullable": true
+                                                },
+                                                "showOverallUptime": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "true",
+                                                        "false"
+                                                    ],
+                                                    "nullable": true
+                                                },
+                                                "showOutageUpdates": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "true",
+                                                        "false"
+                                                    ],
+                                                    "nullable": true
+                                                },
+                                                "showOutageDetails": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "true",
+                                                        "false"
+                                                    ],
+                                                    "nullable": true
+                                                },
+                                                "enableDetailsPage": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "true",
+                                                        "false"
+                                                    ],
+                                                    "nullable": true
+                                                },
+                                                "showMonitorURL": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "true",
+                                                        "false"
+                                                    ],
+                                                    "nullable": true
+                                                },
+                                                "hidePausedMonitors": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "true",
+                                                        "false"
+                                                    ],
+                                                    "nullable": true
+                                                }
+                                            },
+                                            "required": [
+                                                "showUptimePercentage"
+                                            ]
+                                        }
+                                    },
+                                    "nullable": true
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "friendlyName",
+                                "customDomain",
+                                "isPasswordSet",
+                                "monitorIds",
+                                "tagIds",
+                                "monitorsCount",
+                                "status",
+                                "urlKey",
+                                "homepageLink",
+                                "gaCode",
+                                "shareAnalyticsConsent",
+                                "useSmallCookieConsentModal",
+                                "icon",
+                                "noIndex",
+                                "logo",
+                                "hideUrlLinks",
+                                "subscription",
+                                "showCookieBar",
+                                "pinnedAnnouncementId",
+                                "customSettings"
+                            ]
+                        }
+                    },
+                    "id": {
+                        "type": "number",
+                        "minimum": 0,
+                        "exclusiveMinimum": false
+                    },
+                    "friendlyName": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "status": {},
+                    "url": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "currentStateDuration": {
+                        "type": "number"
+                    },
+                    "lastIncidentId": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "userId": {
+                        "type": "number",
+                        "minimum": 0,
+                        "exclusiveMinimum": false
+                    },
+                    "tags": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "exclusiveMinimum": false
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "minLength": 1
+                                },
+                                "color": {
+                                    "type": "string",
+                                    "minLength": 1
+                                },
+                                "monitors": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "number",
+                                                "minimum": 0,
+                                                "exclusiveMinimum": false
+                                            },
+                                            "friendlyName": {
+                                                "type": "string",
+                                                "minLength": 1
+                                            },
+                                            "status": {},
+                                            "url": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "friendlyName",
+                                            "status",
+                                            "url"
+                                        ]
+                                    }
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "name",
+                                "color"
+                            ]
+                        }
+                    },
+                    "assignedAlertContacts": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "alertContactId": {
+                                    "type": "number"
+                                },
+                                "threshold": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "exclusiveMinimum": false
+                                },
+                                "recurrence": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "exclusiveMinimum": false
+                                }
+                            },
+                            "required": [
+                                "alertContactId",
+                                "threshold",
+                                "recurrence"
+                            ]
+                        }
+                    },
+                    "lastIncident": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "status": {},
+                            "cause": {
+                                "type": "number"
+                            },
+                            "reason": {
+                                "type": "string"
+                            },
+                            "startedAt": {
+                                "oneOf": [
+                                    {},
+                                    {
+                                        "type": "string"
+                                    }
+                                ]
+                            },
+                            "duration": {
+                                "type": "number",
+                                "nullable": true
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "status",
+                            "cause",
+                            "reason",
+                            "startedAt",
+                            "duration"
+                        ],
+                        "nullable": true
+                    },
+                    "lastDayUptimes": {
+                        "type": "object",
+                        "properties": {
+                            "bucketSize": {
+                                "type": "number"
+                            },
+                            "totalChanges": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "exclusiveMinimum": false
+                            },
+                            "histogram": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "timestamp": {
+                                            "type": "number"
+                                        },
+                                        "uptime": {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "exclusiveMinimum": false
+                                        },
+                                        "changes": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "exclusiveMinimum": false
+                                        }
+                                    },
+                                    "required": [
+                                        "timestamp",
+                                        "uptime"
+                                    ]
+                                }
+                            }
+                        },
+                        "required": [
+                            "bucketSize",
+                            "histogram"
+                        ]
+                    },
+                    "createDateTime": {
+                        "oneOf": [
+                            {},
+                            {
+                                "type": "string"
+                            }
+                        ]
+                    },
+                    "apiKey": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "groupId": {
+                        "type": "number",
+                        "nullable": true
+                    },
+                    "customFields": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "nullable": true
+                    },
+                    "created": {
+                        "description": "Present only after this request created a new third party service monitor with createOnly set to true.",
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "type",
+                    "interval",
+                    "sslBrand",
+                    "sslExpiryDateTime",
+                    "domainExpireDate",
+                    "checkSSLErrors",
+                    "sslExpirationReminder",
+                    "domainExpirationReminder",
+                    "followRedirections",
+                    "authType",
+                    "customHttpHeaders",
+                    "httpMethodType",
+                    "successHttpResponseCodes",
+                    "timeout",
+                    "postValueData",
+                    "postValueType",
+                    "port",
+                    "gracePeriod",
+                    "keywordValue",
+                    "keywordCaseType",
+                    "keywordType",
+                    "responseTimeThreshold",
+                    "config",
+                    "regionalData",
+                    "heartbeatUrl",
+                    "maintenanceWindows",
+                    "psps",
+                    "id",
+                    "friendlyName",
+                    "status",
+                    "url",
+                    "currentStateDuration",
+                    "lastIncidentId",
+                    "userId",
+                    "tags",
+                    "assignedAlertContacts",
+                    "lastDayUptimes",
+                    "createDateTime",
+                    "apiKey"
                 ]
             },
             "PermissiveVisualComparisonFieldsDto": {
@@ -12895,8 +14305,8 @@
                     "showCookieBar": {
                         "type": "boolean",
                         "default": false,
-                        "title": "Show cookie consent bar on status page",
-                        "description": "Available only for a Custom domain status page"
+                        "title": "Remove the cookie consent bar from the status page",
+                        "description": "When true, the status page shows no cookie consent bar. Takes effect only on a status page with a custom domain."
                     },
                     "useSmallCookieConsentModal": {
                         "type": "boolean",
@@ -13021,8 +14431,8 @@
                     "showCookieBar": {
                         "type": "boolean",
                         "default": false,
-                        "title": "Show cookie consent bar on status page",
-                        "description": "Available only for a Custom domain status page"
+                        "title": "Remove the cookie consent bar from the status page",
+                        "description": "When true, the status page shows no cookie consent bar. Takes effect only on a status page with a custom domain."
                     },
                     "useSmallCookieConsentModal": {
                         "type": "boolean",
@@ -14219,12 +15629,11 @@
                     },
                     "customValue": {
                         "type": "string",
-                        "maxLength": 5000
+                        "maxLength": 255
                     }
                 },
                 "required": [
-                    "webhookURL",
-                    "customValue"
+                    "webhookURL"
                 ]
             },
             "CreateSlackIntegrationDto": {
@@ -14385,8 +15794,7 @@
                     }
                 },
                 "required": [
-                    "urlToNotify",
-                    "postValue"
+                    "urlToNotify"
                 ]
             },
             "CreateWebhookIntegrationDto": {
@@ -14559,8 +15967,7 @@
                     }
                 },
                 "required": [
-                    "roomURL",
-                    "customMessage"
+                    "roomURL"
                 ]
             },
             "CreateGoogleChatIntegrationDto": {
@@ -14614,8 +16021,7 @@
                     }
                 },
                 "required": [
-                    "webhookURL",
-                    "customValue"
+                    "webhookURL"
                 ]
             },
             "CreateDiscordIntegrationDto": {
@@ -14820,7 +16226,7 @@
                     },
                     "customValue": {
                         "type": "string",
-                        "maxLength": 5000,
+                        "maxLength": 255,
                         "description": "Optional. Text that will be added to body of each notification.",
                         "example": "This is a custom value"
                     },
@@ -14833,8 +16239,7 @@
                     }
                 },
                 "required": [
-                    "webhookURL",
-                    "customValue"
+                    "webhookURL"
                 ]
             },
             "CreateMattermostIntegrationDto": {
@@ -14884,7 +16289,7 @@
                     },
                     "customValue": {
                         "type": "string",
-                        "maxLength": 5000
+                        "maxLength": 255
                     }
                 }
             },
@@ -15451,7 +16856,7 @@
                     },
                     "customValue": {
                         "type": "string",
-                        "maxLength": 5000,
+                        "maxLength": 255,
                         "description": "Optional. Text that will be added to body of each notification.",
                         "example": "This is a custom value"
                     },
@@ -15892,6 +17297,46 @@
                 },
                 "required": [
                     "data"
+                ]
+            },
+            "ThirdPartyProviderPageDto": {
+                "type": "object",
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "exclusiveMinimum": true
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "isTracked": {
+                                    "type": "boolean"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "name",
+                                "isTracked"
+                            ]
+                        }
+                    },
+                    "nextCursorId": {
+                        "description": "Pass this value as cursor. A null cursor marks the final page.",
+                        "type": "integer",
+                        "minimum": 0,
+                        "exclusiveMinimum": true,
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "data",
+                    "nextCursorId"
                 ]
             },
             "ThirdPartyProviderDetailDto": {

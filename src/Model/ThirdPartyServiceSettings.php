@@ -15,6 +15,10 @@ final readonly class ThirdPartyServiceSettings implements RequestModel
          */
         public int $providerId,
         /**
+         * When true, a new monitor returns created=true and an already tracked provider returns 409 (026-022). By default the existing monitor is returned unchanged.
+         */
+        public bool|Undefined $createOnly = Undefined::Value,
+        /**
          * Component ids to scope tracking to (isdown components.id, not external_id). Omit to track every component.
          *
          * @var list<int>|Undefined|null
@@ -30,6 +34,10 @@ final readonly class ThirdPartyServiceSettings implements RequestModel
     {
         $data = [];
         $data['providerId'] = $this->providerId;
+
+        if (!$this->createOnly instanceof Undefined) {
+            $data['createOnly'] = $this->createOnly;
+        }
 
         if (!$this->trackedComponentIds instanceof Undefined) {
             $data['trackedComponentIds'] = $this->trackedComponentIds;

@@ -17,12 +17,12 @@ final readonly class MattermostIntegrationCreate implements IntegrationCreate
     public function __construct(
         /** The Mattermost Webhook URL */
         public string $webhookUrl,
-        /**
-         * Text added to every notification. The specification requires it on create, although its description calls it optional; an empty string sends no text. The official Terraform provider clears it with an empty string, and its acceptance test reads an empty Mattermost text back (not verified live).
-         */
-        public string $customValue,
         /** Which status changes of its monitors the integration is alerted of. */
         public NotificationEvent|Undefined $enableNotificationsFor = Undefined::Value,
+        /**
+         * Text added to every notification. The official Terraform provider clears it with an empty string, and its acceptance test reads an empty Mattermost text back (not verified live). Leave it out for none. At most 255 characters, according to the specification.
+         */
+        public string|Undefined $customValue = Undefined::Value,
         public string|Undefined $friendlyName = Undefined::Value,
         public bool|Undefined $sslExpirationReminder = Undefined::Value,
     ) {}
@@ -31,10 +31,13 @@ final readonly class MattermostIntegrationCreate implements IntegrationCreate
     {
         $data = [];
         $data['webhookURL'] = $this->webhookUrl;
-        $data['customValue'] = $this->customValue;
 
         if (!$this->enableNotificationsFor instanceof Undefined) {
             $data['enableNotificationsFor'] = $this->enableNotificationsFor->value;
+        }
+
+        if (!$this->customValue instanceof Undefined) {
+            $data['customValue'] = $this->customValue;
         }
 
         if (!$this->friendlyName instanceof Undefined) {
