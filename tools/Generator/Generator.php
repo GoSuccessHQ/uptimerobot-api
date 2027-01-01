@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GoSuccess\UptimeRobot\Tools\Generator;
 
+use GoSuccess\UptimeRobot\Tools\Files;
 use GoSuccess\UptimeRobot\Tools\Generator\Config\ApiConfig;
 use GoSuccess\UptimeRobot\Tools\Generator\Definition\ResourceDefinition;
 use GoSuccess\UptimeRobot\Tools\Generator\Writer\ClientWriter;
@@ -299,14 +300,8 @@ final class Generator
         $written = 0;
 
         foreach ($files as $path => $content) {
-            $directory = \dirname($path);
-
-            if (!is_dir($directory) && !mkdir($directory, 0o775, true) && !is_dir($directory)) {
-                throw new RuntimeException("Unable to create {$directory}.");
-            }
-
             if (!is_file($path) || file_get_contents($path) !== $content) {
-                file_put_contents($path, $content);
+                Files::write($path, $content);
                 ++$written;
             }
         }
@@ -344,7 +339,7 @@ final class Generator
             }
 
             if (CodeFile::isGenerated((string) file_get_contents($path))) {
-                unlink($path);
+                Files::delete($path);
                 ++$deleted;
             }
         }

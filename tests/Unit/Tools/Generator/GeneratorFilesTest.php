@@ -102,6 +102,17 @@ final class GeneratorFilesTest extends TestCase
         self::assertFileExists("{$this->root}/src/Model/readme.txt");
     }
 
+    public function testFailsWhenAFileCannotBeWritten(): void
+    {
+        // A directory of that name fails for every user, root included.
+        mkdir("{$this->root}/src/Model/Thing.php", 0o775, true);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage("Unable to write {$this->root}/src/Model/Thing.php");
+
+        $this->generator()->run();
+    }
+
     public function testRefusesToOverwriteHandWrittenFiles(): void
     {
         $this->write('src/Model/Thing.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace X;\n\nfinal class Thing {}\n");
