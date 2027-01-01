@@ -84,7 +84,8 @@ final readonly class Expressions
         $safe = $nullable ? '?->' : '->';
 
         return match ($type->kind) {
-            PhpType::STRING, PhpType::INT, PhpType::FLOAT, PhpType::BOOL, PhpType::MIXED => $expression,
+            PhpType::STRING, PhpType::INT, PhpType::FLOAT, PhpType::BOOL => $expression,
+            PhpType::MIXED => $type->arraysAreObjects ? "{$file->alias(self::JSON)}::object({$expression})" : $expression,
             PhpType::ENUM => "{$expression}{$safe}value",
             PhpType::MODEL, PhpType::UNION => $nullable
                 ? "{$expression} === null ? null : {$file->alias(self::JSON)}::map({$expression}->toArray())"
@@ -153,7 +154,7 @@ final readonly class Expressions
 
     private static function needsMapping(PhpType $item): bool
     {
-        return !$item->isScalar() && $item->kind !== PhpType::MIXED;
+        return !$item->isScalar() && ($item->kind !== PhpType::MIXED || $item->arraysAreObjects);
     }
 
     /**

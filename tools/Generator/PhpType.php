@@ -30,12 +30,14 @@ final readonly class PhpType
      * @param string|null $class   Fully qualified class name of an enum, a model or a union's interface.
      * @param string|null $backing Backing type of an enum: 'int' or 'string'.
      * @param PhpType|null $item   Element type of a list or map.
+     * @param bool $arraysAreObjects Whether a PHP array in a mixed value stands for a JSON object, never for an array.
      */
     public function __construct(
         public string $kind,
         public ?string $class = null,
         public ?string $backing = null,
         public ?PhpType $item = null,
+        public bool $arraysAreObjects = false,
     ) {}
 
     public static function scalar(string $kind): self

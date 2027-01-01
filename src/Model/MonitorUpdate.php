@@ -192,7 +192,7 @@ final readonly class MonitorUpdate implements RequestModel
         }
 
         if (!$this->postValueData instanceof Undefined) {
-            $data['postValueData'] = $this->postValueData;
+            $data['postValueData'] = Json::object($this->postValueData);
         }
 
         if (!$this->postValueType instanceof Undefined) {

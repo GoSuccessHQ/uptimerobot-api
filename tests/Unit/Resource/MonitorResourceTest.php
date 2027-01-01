@@ -194,6 +194,18 @@ final class MonitorResourceTest extends TestCase
         yield 'nothing' => [new MonitorUpdate(), '{}'];
     }
 
+    public function testSendsMapsAsObjectsWhateverTheirKeysAre(): void
+    {
+        $http = new MockHttpClient(new Response(200, '{}'), new Response(200, '{}'));
+        $client = new UptimeRobot('key', httpClient: $http);
+
+        $client->monitors->update(5, new MonitorUpdate(postValueData: [], customHttpHeaders: ['0' => 'x'], customFields: ['0' => 'a', '1' => 'b']));
+        $client->monitors->update(5, new MonitorUpdate(postValueData: ['0' => 'a']));
+
+        self::assertSame('{"postValueData":{},"customHttpHeaders":{"0":"x"},"customFields":{"0":"a","1":"b"}}', $http->requests[0]->body);
+        self::assertSame('{"postValueData":{"0":"a"}}', $http->requests[1]->body);
+    }
+
     #[DataProvider('updates')]
     public function testUpdatesOnlyWhatIsSet(MonitorUpdate $changes, string $body): void
     {

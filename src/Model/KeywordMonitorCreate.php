@@ -173,7 +173,7 @@ final readonly class KeywordMonitorCreate implements MonitorCreate
         }
 
         if (!$this->postValueData instanceof Undefined) {
-            $data['postValueData'] = $this->postValueData;
+            $data['postValueData'] = Json::object($this->postValueData);
         }
 
         if (!$this->postValueType instanceof Undefined) {
