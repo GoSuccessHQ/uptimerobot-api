@@ -13,6 +13,7 @@ use GoSuccess\UptimeRobot\Tools\Generator\PhpType;
 use GoSuccess\UptimeRobot\Tools\Generator\Registry;
 use GoSuccess\UptimeRobot\Tools\Generator\ResourceBuilder;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Throwable;
@@ -600,6 +601,75 @@ final class ConfigurationChecksTest extends TestCase
         $this->analyze([], [...$resources, 'parameterDescriptions' => ['ThingsController_update.since' => ' A date (ISO 8601 format).']], $paths);
     }
 
+    /**
+     * @param array<string, mixed> $response
+     */
+    #[DataProvider('readableResponses')]
+    public function testReadsTheSchemaOfASuccessResponse(array $response): void
+    {
+        $analysis = $this->analyzeResponses(['200' => $response]);
+
+        self::assertSame(PhpType::MODEL, $analysis->resources[0]->methods[0]->returns?->kind);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function readableResponses(): iterable
+    {
+        $media = ['schema' => self::ref('ThingDto')];
+
+        yield 'inline' => [self::json(self::ref('ThingDto'))];
+        yield 'reference' => [['$ref' => '#/components/responses/Thing']];
+        yield 'content type with a charset' => [['description' => '', 'content' => ['application/json; charset=utf-8' => $media]]];
+        yield 'several JSON types' => [['description' => '', 'content' => ['application/json' => $media, 'application/json; charset=utf-8' => ['schema' => ['type' => 'string']]]]];
+        yield 'content type in upper case' => [['description' => '', 'content' => ['Application/JSON' => $media]]];
+    }
+
+    /**
+     * @param array<array-key, mixed> $responses
+     */
+    #[DataProvider('unreadableResponses')]
+    public function testRejectsASuccessResponseItCannotRead(array $responses, string $message): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->analyzeResponses($responses);
+    }
+
+    /**
+     * @return iterable<string, array{array<array-key, mixed>, string}>
+     */
+    public static function unreadableResponses(): iterable
+    {
+        yield 'range of status codes' => [['2XX' => self::json(self::ref('ThingDto'))], 'ThingsController_get: the response 2XX is not supported, only single status codes are; configure its schema or \'void\' as response.'];
+        yield 'only a default response' => [['default' => self::json(self::ref('ThingDto'))], "the specification has no successful response; configure its schema or 'void' as response."];
+        yield 'unknown reference' => [['200' => ['$ref' => '#/components/responses/Missing']], 'Unsupported reference #/components/responses/Missing in fixture.'];
+        yield 'unknown content type' => [['200' => ['description' => '', 'content' => ['application/xml' => ['schema' => ['type' => 'string']]]]], "cannot read the response of type application/xml; configure its schema or 'void' as response."];
+        yield 'content without a schema' => [['200' => ['description' => '', 'content' => ['application/json' => []]]], "cannot read the response of type application/json; configure its schema or 'void' as response."];
+    }
+
+    /**
+     * @param array<array-key, mixed> $responses
+     */
+    #[DataProvider('unreadableResponses')]
+    public function testAConfiguredResponseReplacesAnUnreadableOne(array $responses, string $_message): void
+    {
+        $analysis = $this->analyzeResponses($responses, ['resources' => ['things' => ['class' => 'ThingResource', 'description' => 'Things.', 'methods' => [
+            'get' => ['operation' => 'ThingsController_get', 'response' => 'ThingDto'],
+        ]]]]);
+
+        self::assertSame(PhpType::MODEL, $analysis->resources[0]->methods[0]->returns?->kind);
+    }
+
+    public function testAResponseWithoutContentReturnsNothing(): void
+    {
+        $analysis = $this->analyzeResponses(['204' => ['description' => '']], ['extraModels' => ['ThingDto']]);
+
+        self::assertNull($analysis->resources[0]->methods[0]->returns);
+    }
+
     public function testDescribesTheParametersOfHandWrittenMethodsInTheirDocblocks(): void
     {
         $this->expectException(RuntimeException::class);
@@ -629,6 +699,30 @@ final class ConfigurationChecksTest extends TestCase
 
         return GeneratorFixture::analyze(
             ['paths' => $paths, 'components' => ['schemas' => $schemas]],
+            [
+                'naming' => ['stripSuffixes' => ['Dto']],
+                'resources' => ['things' => ['class' => 'ThingResource', 'description' => 'Things.', 'methods' => ['get' => ['operation' => 'ThingsController_get']]]],
+                ...$config,
+            ],
+        );
+    }
+
+    /**
+     * Analyze GET /things with the responses; #/components/responses/Thing returns ThingDto.
+     *
+     * @param array<array-key, mixed> $responses
+     * @param array<string, mixed>    $config
+     */
+    private function analyzeResponses(array $responses, array $config = []): Analysis
+    {
+        return GeneratorFixture::analyze(
+            [
+                'paths' => ['/things' => ['get' => ['operationId' => 'ThingsController_get', 'responses' => $responses]]],
+                'components' => [
+                    'schemas' => ['ThingDto' => self::object(['name' => ['type' => 'string']])],
+                    'responses' => ['Thing' => self::json(self::ref('ThingDto'))],
+                ],
+            ],
             [
                 'naming' => ['stripSuffixes' => ['Dto']],
                 'resources' => ['things' => ['class' => 'ThingResource', 'description' => 'Things.', 'methods' => ['get' => ['operation' => 'ThingsController_get']]]],
