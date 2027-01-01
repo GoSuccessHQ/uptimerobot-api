@@ -145,13 +145,26 @@ final class ModelWriter
                     : "{$immutable}::createFromInterface(\${$name})";
             }
 
+            $mixed = $property->type->kind === PhpType::MIXED;
+
+            if ($mixed) {
+                // What was read is sent back unchanged, although the property
+                // cannot tell an empty object from an empty list.
+                $received = $file->alias(Expressions::RECEIVED);
+                $value = "(\${$name} instanceof {$received} ? \${$name}->value : \${$name})";
+                $declarations .= Doc::block([["What is sent for \${$name}: {} and [] both read as an empty array."]], '    ') . "    private mixed \${$name}Payload;\n\n";
+                $assignments .= "        \$this->{$name}Payload = \${$name} instanceof {$received} ? \${$name}->payload : \${$name};\n";
+            }
+
             $assignments .= "        \$this->{$name} = \${$name} instanceof {$undefined} ? {$read['default']} : {$value};\n";
 
             $key = $this->escape($property->jsonName);
 
             if (!$property->readOnly) {
                 $provided .= "            '{$key}' => !\${$name} instanceof {$undefined},\n";
-                $value = $this->expressions->serialize($property->type, "\$this->{$name}", $read['nullable'], $file);
+                // A model serialized by a release without the payload property has only the value.
+                $sent = $mixed ? "\$this->{$name}Payload ?? \$this->{$name}" : "\$this->{$name}";
+                $value = $this->expressions->serialize($property->type, $sent, $read['nullable'], $file);
                 $serialization .= "\n        if (isset(\$this->provided['{$key}'])) {\n            \$data['{$key}'] = {$value};\n        }\n";
             }
 
@@ -159,7 +172,7 @@ final class ModelWriter
             $arguments .= match (true) {
                 $property->type->isCollection() => "            {$name}: {$expression} ?: {$undefined}::Value,\n",
                 // Any value, null included, is what the API sent; only a missing key was not.
-                $property->type->kind === PhpType::MIXED => "            {$name}: \\array_key_exists('{$key}', \$data) ? \$data['{$key}'] : {$undefined}::Value,\n",
+                $mixed => "            {$name}: \\array_key_exists('{$key}', \$data) ? new {$file->alias(Expressions::RECEIVED)}(\$data['{$key}']) : {$undefined}::Value,\n",
                 default => "            {$name}: {$expression} ?? {$undefined}::Value,\n",
             };
         }

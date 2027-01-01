@@ -19,6 +19,7 @@ final readonly class Expressions
     public const string CAST = ApiConfig::RUNTIME . '\\Model\\Cast';
     public const string JSON = ApiConfig::RUNTIME . '\\Model\\Json';
     public const string UNDEFINED = ApiConfig::RUNTIME . '\\Model\\Undefined';
+    public const string RECEIVED = ApiConfig::RUNTIME . '\\Model\\ReceivedValue';
     public const string REQUEST_MODEL = ApiConfig::RUNTIME . '\\Model\\RequestModel';
     public const string RESPONSE_MODEL = ApiConfig::RUNTIME . '\\Model\\ResponseModel';
 
@@ -47,7 +48,7 @@ final readonly class Expressions
                 : "{$cast}::listOf({$input}, {$this->converter($type->itemOrFail(), $file)})",
             PhpType::MAP => "{$cast}::mapOf({$input}, {$this->converter($type->itemOrFail(), $file)})",
             PhpType::OBJECT => "{$cast}::object({$input})",
-            PhpType::MIXED => $input,
+            PhpType::MIXED => "{$cast}::mixed({$input})",
             default => throw new LogicException("Unknown kind {$type->kind}."),
         };
     }
@@ -69,7 +70,7 @@ final readonly class Expressions
             PhpType::OBJECT => "{$cast}::object(...)",
             PhpType::ENUM, PhpType::MODEL, PhpType::UNION => "static fn(mixed \$value): ?{$alias($type->classOrFail())} => {$this->read($type, '$value', $file)}",
             PhpType::LIST, PhpType::MAP => "static fn(mixed \$value): array => {$this->read($type, '$value', $file)}",
-            PhpType::MIXED => 'static fn(mixed $value): mixed => $value',
+            PhpType::MIXED => "{$cast}::mixed(...)",
             default => throw new LogicException("Unknown kind {$type->kind}."),
         };
     }

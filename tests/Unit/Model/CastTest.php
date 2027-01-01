@@ -12,6 +12,7 @@ use GoSuccess\UptimeRobot\Tests\Support\ExampleUnknownModel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 
 #[CoversClass(Cast::class)]
 final class CastTest extends TestCase
@@ -167,5 +168,21 @@ final class CastTest extends TestCase
 
         self::assertNull($read('COMMENT'));
         self::assertNull($read(null));
+    }
+
+    public function testReadsObjectsKeptApartFromListsLikeArrays(): void
+    {
+        $empty = new stdClass();
+        $listLike = (object) ['a', $empty];
+
+        self::assertEquals(new ExampleModel(), Cast::model(ExampleModel::class, $empty));
+        self::assertEquals([new ExampleModel()], Cast::modelList(ExampleModel::class, [$empty]));
+        self::assertEquals(new ExampleUnknownModel(), Cast::union($empty, 'type', [], ExampleUnknownModel::class));
+        self::assertSame(['a'], Cast::mapOf($listLike, Cast::string(...)));
+        self::assertSame(['a'], Cast::listOf($listLike, Cast::string(...)));
+        self::assertSame(['a', []], Cast::object($listLike));
+        self::assertSame(['x' => ['a', []]], Cast::mixed(['x' => $listLike]));
+        self::assertSame('a', Cast::mixed('a'));
+        self::assertNull(Cast::string($empty));
     }
 }

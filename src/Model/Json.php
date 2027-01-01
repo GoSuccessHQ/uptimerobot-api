@@ -7,10 +7,12 @@ namespace GoSuccess\UptimeRobot\Model;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
+use JsonException;
 use stdClass;
 
 /**
- * Formats PHP values for request payloads and query strings.
+ * Formats PHP values for request payloads and query strings, and decodes
+ * responses.
  *
  * @internal
  */
@@ -61,5 +63,44 @@ final class Json
     public static function object(mixed $value): mixed
     {
         return \is_array($value) ? self::map($value) : $value;
+    }
+
+    /**
+     * Decode JSON with objects as arrays, except those an array cannot tell from
+     * a list: an empty object and one with the keys 0 to n-1 stay a stdClass,
+     * unless they are the whole document. {@see Cast} reads both forms.
+     *
+     * Integers beyond the int range become strings instead of floats, so an ID
+     * is never silently rounded.
+     *
+     * @throws JsonException
+     */
+    public static function decode(string $json): mixed
+    {
+        $flags = \JSON_THROW_ON_ERROR | \JSON_BIGINT_AS_STRING;
+        $value = json_decode($json, true, 512, $flags);
+
+        // Without such an object, decoding once is enough.
+        if (preg_match('/\{\s*\}|"0"\s*:/', $json) !== 1) {
+            return $value;
+        }
+
+        try {
+            $value = self::keepAmbiguousObjects(json_decode($json, false, 512, $flags));
+        } catch (JsonException) {
+            // A key that starts with a null byte is valid in an array only.
+            return $value;
+        }
+
+        return $value instanceof stdClass ? (array) $value : $value;
+    }
+
+    private static function keepAmbiguousObjects(mixed $value): mixed
+    {
+        if ($value instanceof stdClass) {
+            return self::map(array_map(self::keepAmbiguousObjects(...), (array) $value));
+        }
+
+        return \is_array($value) ? array_map(self::keepAmbiguousObjects(...), $value) : $value;
     }
 }

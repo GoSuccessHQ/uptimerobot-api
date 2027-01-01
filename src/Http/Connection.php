@@ -9,6 +9,7 @@ use GoSuccess\UptimeRobot\Exception\ApiException;
 use GoSuccess\UptimeRobot\Exception\RateLimitException;
 use GoSuccess\UptimeRobot\Exception\SerializationException;
 use GoSuccess\UptimeRobot\Exception\TransportException;
+use GoSuccess\UptimeRobot\Model\Json;
 use GoSuccess\UptimeRobot\RateLimit\Clock;
 use GoSuccess\UptimeRobot\RateLimit\RateLimiter;
 use GoSuccess\UptimeRobot\RateLimit\RateLimitStatus;
@@ -29,12 +30,6 @@ use SensitiveParameterValue;
 final class Connection
 {
     private const int JSON_ENCODE_FLAGS = \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_PRESERVE_ZERO_FRACTION;
-
-    /**
-     * Integers beyond the int range become strings instead of floats, so an ID
-     * is never silently rounded.
-     */
-    private const int JSON_DECODE_FLAGS = \JSON_THROW_ON_ERROR | \JSON_BIGINT_AS_STRING;
 
     /**
      * Base URI without a trailing slash, e.g. `https://api.uptimerobot.com/v3`.
@@ -245,7 +240,7 @@ final class Connection
         }
 
         try {
-            return json_decode($body, true, 512, self::JSON_DECODE_FLAGS);
+            return Json::decode($body);
         } catch (JsonException $e) {
             throw new SerializationException("Failed to decode the JSON response: {$e->getMessage()}", 0, $e);
         }

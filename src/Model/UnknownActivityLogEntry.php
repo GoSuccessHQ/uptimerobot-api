@@ -34,7 +34,7 @@ final readonly class UnknownActivityLogEntry implements ActivityLogEntry
     {
         return new self(
             type: Cast::string($data['type'] ?? null),
-            data: $data,
+            data: Cast::object($data) ?? [],
             date: Cast::dateTime($data['date'] ?? null),
             region: Cast::stringEnum(Region::class, $data['region'] ?? null),
         );
