@@ -21,6 +21,7 @@ declare(strict_types=1);
  *   php tools/fetch-specs.php
  */
 
+use GoSuccess\UptimeRobot\Tools\Files;
 use GoSuccess\UptimeRobot\Tools\ResponseHeaders;
 use GoSuccess\UptimeRobot\Tools\SpecSnapshot;
 
@@ -56,15 +57,14 @@ try {
     exit(1);
 }
 
-$directory = dirname(SNAPSHOT);
+$changed = !is_file(SNAPSHOT) || file_get_contents(SNAPSHOT) !== $json;
 
-if (!is_dir($directory) && !mkdir($directory, 0o775, true) && !is_dir($directory)) {
-    fwrite(STDERR, "Cannot create {$directory}\n");
+try {
+    Files::write(SNAPSHOT, $json);
+} catch (RuntimeException $e) {
+    fwrite(STDERR, "{$e->getMessage()}\n");
 
     exit(1);
 }
-
-$changed = !is_file(SNAPSHOT) || file_get_contents(SNAPSHOT) !== $json;
-file_put_contents(SNAPSHOT, $json);
 
 echo 'wrote resources/specs/uptimerobot.json (' . ($changed ? 'changed' : 'unchanged') . ", Last-Modified: {$lastModified})\n";
