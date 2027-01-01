@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace GoSuccess\UptimeRobot\Tools\Generator;
 
+use RuntimeException;
+
 /**
  * One operation (path + method) of a specification.
  */
@@ -140,35 +142,7 @@ final class Operation
      */
     public function successResponses(): array
     {
-        $responses = \is_array($this->node['responses'] ?? null) ? $this->node['responses'] : [];
-        $result = [];
-
-        foreach ($responses as $status => $response) {
-            $code = (int) $status;
-
-            if ($code < 200 || $code >= 300 || !\is_array($response)) {
-                continue;
-            }
-
-            $content = \is_array($response['content'] ?? null) ? $response['content'] : [];
-            $schema = null;
-
-            foreach (['application/json', 'text/json', 'text/plain', '*/*'] as $type) {
-                $media = $content[$type] ?? null;
-
-                if (\is_array($media) && \is_array($media['schema'] ?? null)) {
-                    $schema = new Schema($this->spec, $media['schema']);
-
-                    break;
-                }
-            }
-
-            $result[$code] = $schema;
-        }
-
-        ksort($result);
-
-        return $result;
+        return array_map($this->responseSchema(...), $this->successContents());
     }
 
     /**
@@ -178,20 +152,90 @@ final class Operation
      */
     public function successContentTypes(): array
     {
-        $responses = \is_array($this->node['responses'] ?? null) ? $this->node['responses'] : [];
         $types = [];
 
-        foreach ($responses as $status => $response) {
-            $code = (int) $status;
+        foreach ($this->successContents() as $content) {
+            $types = [...$types, ...array_keys($content)];
+        }
 
-            if ($code >= 200 && $code < 300 && \is_array($response) && \is_array($response['content'] ?? null)) {
-                foreach (array_keys($response['content']) as $type) {
-                    $types[] = (string) $type;
-                }
+        return array_values(array_unique($types));
+    }
+
+    /**
+     * Content types of the successful responses that have content, but none
+     * with a schema the generator reads.
+     *
+     * @return list<string>
+     */
+    public function unreadableContentTypes(): array
+    {
+        $types = [];
+
+        foreach ($this->successContents() as $content) {
+            if ($this->responseSchema($content) === null) {
+                $types = [...$types, ...array_keys($content)];
             }
         }
 
         return array_values(array_unique($types));
+    }
+
+    /**
+     * The schema of the JSON among the media types of a response.
+     *
+     * @param array<string, mixed> $content
+     */
+    private function responseSchema(array $content): ?Schema
+    {
+        foreach (['application/json', 'text/json', 'text/plain', '*/*'] as $type) {
+            $media = $content[$type] ?? null;
+
+            if (\is_array($media) && \is_array($media['schema'] ?? null)) {
+                return new Schema($this->spec, $media['schema']);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The media types of every successful (2xx) response by status code; the
+     * types are in lower case and without parameters such as the charset.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function successContents(): array
+    {
+        $responses = \is_array($this->node['responses'] ?? null) ? $this->node['responses'] : [];
+        $result = [];
+
+        foreach ($responses as $status => $response) {
+            if (strtoupper((string) $status) === '2XX') {
+                throw new RuntimeException("{$this->id}: the response {$status} is not supported, only single status codes are; configure its schema or 'void' as response.");
+            }
+
+            $code = (int) $status;
+
+            if ($code < 200 || $code >= 300 || !\is_array($response)) {
+                continue;
+            }
+
+            if (\is_string($response['$ref'] ?? null)) {
+                $response = $this->spec->response($response['$ref']);
+            }
+
+            $content = [];
+
+            foreach (\is_array($response['content'] ?? null) ? $response['content'] : [] as $type => $media) {
+                $content[strtolower(trim(explode(';', (string) $type, 2)[0]))] ??= $media;
+            }
+
+            $result[$code] = $content;
+        }
+
+        ksort($result);
+
+        return $result;
     }
 
     /**

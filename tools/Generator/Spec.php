@@ -210,13 +210,31 @@ final class Spec
     }
 
     /**
+     * The shared response behind a reference such as `#/components/responses/Monitor`.
+     *
      * @return array<array-key, mixed>
      */
-    private function components(): array
+    public function response(string $ref): array
+    {
+        $prefix = '#/components/responses/';
+        $response = str_starts_with($ref, $prefix) ? ($this->components('responses')[substr($ref, \strlen($prefix))] ?? null) : null;
+
+        // A reference to another reference is not followed, but never ignored either.
+        if (!\is_array($response) || isset($response['$ref'])) {
+            throw new RuntimeException("Unsupported reference {$ref} in {$this->name}.");
+        }
+
+        return $response;
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private function components(string $kind = 'schemas'): array
     {
         $components = $this->document['components'] ?? null;
-        $schemas = \is_array($components) ? ($components['schemas'] ?? null) : null;
+        $entries = \is_array($components) ? ($components[$kind] ?? null) : null;
 
-        return \is_array($schemas) ? $schemas : [];
+        return \is_array($entries) ? $entries : [];
     }
 }

@@ -437,16 +437,40 @@ final class ResourceBuilder
         return $configured;
     }
 
-    private function response(MethodDefinition $method, MethodConfig $config, Operation $operation, string $context): void
+    /**
+     * The successful responses of an operation; fails if the generator cannot
+     * read them, as the method would return nothing otherwise.
+     *
+     * @return non-empty-array<int, Schema|null>
+     */
+    private function readableResponses(Operation $operation, string $context): array
     {
-        $method->unwrap = $config->unwrap;
         $responses = $operation->successResponses();
 
+        if ($responses === []) {
+            throw new RuntimeException("{$context}: the specification has no successful response; configure its schema or 'void' as response.");
+        }
+
         foreach ($operation->successContentTypes() as $type) {
-            if (\in_array($type, self::RAW_TYPES, true) && $config->response === null) {
+            if (\in_array($type, self::RAW_TYPES, true)) {
                 throw new RuntimeException("{$context}: returns {$type} and needs a hand-written method.");
             }
         }
+
+        $unreadable = $operation->unreadableContentTypes();
+
+        if ($unreadable !== []) {
+            throw new RuntimeException("{$context}: cannot read the response of type " . implode(', ', $unreadable) . "; configure its schema or 'void' as response.");
+        }
+
+        return $responses;
+    }
+
+    private function response(MethodDefinition $method, MethodConfig $config, Operation $operation, string $context): void
+    {
+        $method->unwrap = $config->unwrap;
+        // A configured response replaces what the specification says, readable or not.
+        $responses = $config->response === null ? $this->readableResponses($operation, $context) : [];
 
         if ($config->response === 'void') {
             if ($config->unwrap !== null) {
