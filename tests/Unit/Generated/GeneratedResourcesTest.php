@@ -114,16 +114,34 @@ final class GeneratedResourcesTest extends TestCase
         $all = $method->config->all ?? throw new LogicException('No paginator method.');
 
         $samples = new Samples($analysis->registry);
-        [$arguments] = $this->arguments($method, $samples);
-        unset($arguments[$cursor->phpName]);
+        [$arguments, , $query] = $this->arguments($method, $samples);
+        unset($arguments[$cursor->phpName], $query[$cursor->specName]);
 
-        $http = new MockHttpClient(new Response(200, $this->responseBody($method, $samples)));
+        $http = new MockHttpClient(
+            new Response(200, $this->responseBody($method, $samples, '42')),
+            new Response(200, $this->responseBody($method, $samples)),
+        );
         $paginator = GeneratedCode::client($analysis, $http)->{$property}->{$all}(...$arguments);
 
         self::assertInstanceOf(Paginator::class, $paginator);
-        self::assertCount(1, iterator_to_array($paginator));
-        self::assertSame(1, $http->callCount());
-        self::assertStringNotContainsString('cursor=', $http->requests[0]->uri);
+        self::assertCount(2, iterator_to_array($paginator));
+        self::assertSame(2, $http->callCount());
+        // Every page is requested with all filters, the second one with the cursor of the first.
+        self::assertSame(self::pairs(Query::build($query)), self::pairs(parse_url($http->requests[0]->uri, \PHP_URL_QUERY)));
+        self::assertSame(self::pairs(Query::build([...$query, $cursor->specName => '42'])), self::pairs(parse_url($http->requests[1]->uri, \PHP_URL_QUERY)));
+    }
+
+    /**
+     * The sorted parameters of a query string, to compare two regardless of their order.
+     *
+     * @return list<string>
+     */
+    private static function pairs(mixed $query): array
+    {
+        $pairs = \is_string($query) && $query !== '' ? explode('&', $query) : [];
+        sort($pairs);
+
+        return $pairs;
     }
 
     private function method(Analysis $analysis, string $property, string $name): MethodDefinition
@@ -190,7 +208,10 @@ final class GeneratedResourcesTest extends TestCase
         return implode(',', array_map(static fn(mixed $item): string => $item instanceof BackedEnum ? (string) $item->value : Query::format('item', $item), $value));
     }
 
-    private function responseBody(MethodDefinition $method, Samples $samples): string
+    /**
+     * @param string|null $nextCursor The cursor of the next page a page reports.
+     */
+    private function responseBody(MethodDefinition $method, Samples $samples, ?string $nextCursor = null): string
     {
         if ($method->returns === null) {
             return '';
@@ -200,6 +221,14 @@ final class GeneratedResourcesTest extends TestCase
 
         if ($method->pagination !== null) {
             $value = [$method->pagination->items => [$value]];
+
+            if ($nextCursor !== null) {
+                $value[$method->pagination->next] = match ($method->pagination->next) {
+                    'nextLink' => "https://api.example.com/items?cursor={$nextCursor}",
+                    'nextCursorId' => (int) $nextCursor,
+                    default => throw new LogicException("Unknown property {$method->pagination->next}."),
+                };
+            }
         } elseif ($method->unwrap !== null) {
             $value = [$method->unwrap => $value];
         }
