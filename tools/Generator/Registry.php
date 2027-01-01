@@ -666,7 +666,7 @@ final class Registry
             'integer' => PhpType::scalar(PhpType::INT),
             'number' => $this->number($path),
             'boolean' => PhpType::scalar(PhpType::BOOL),
-            'array' => PhpType::listOf($schema->items() === null ? $this->untypedValue("{$path}[]") : $this->type($schema->items(), "{$path}[]")),
+            'array' => PhpType::listOf($schema->items() === null ? $this->untypedValue(new Schema($this->spec, []), "{$path}[]") : $this->type($schema->items(), "{$path}[]")),
             'object', null => $this->objectType($schema, $path),
             default => throw new RuntimeException("{$path}: unsupported type {$schema->type()}."),
         };
@@ -712,7 +712,7 @@ final class Registry
 
         return $schema->type() === 'object' || $values !== null
             ? PhpType::scalar(PhpType::OBJECT)
-            : $this->untypedValue($path);
+            : $this->untypedValue($schema, $path);
     }
 
     /**
@@ -720,13 +720,16 @@ final class Registry
      * `oneOf` of scalars: acceptable only where the configuration says that
      * any JSON value may occur.
      */
-    private function untypedValue(string $path): PhpType
+    private function untypedValue(Schema $schema, string $path): PhpType
     {
         if (!$this->mixed->matches($path)) {
             $this->untyped[$path] = true;
         }
 
-        return PhpType::scalar(PhpType::MIXED);
+        $types = array_map(static fn(Schema $variant): ?string => $variant->resolve()->type(), $schema->variants('oneOf'));
+
+        // Where an object may occur but no array, a PHP array can only mean the object.
+        return new PhpType(PhpType::MIXED, arraysAreObjects: \in_array('object', $types, true) && !\in_array('array', $types, true));
     }
 
     /**

@@ -37,4 +37,20 @@ final class JsonTest extends TestCase
         self::assertSame(['a' => 1], Json::map(['a' => 1]));
         self::assertSame('{}', json_encode(Json::map([])));
     }
+
+    public function testEncodesAMapWithTheKeysOfAListAsObject(): void
+    {
+        // PHP turns the key "0" into the int 0.
+        self::assertSame('{"0":"a","1":"b"}', json_encode(Json::map(['0' => 'a', '1' => 'b'])));
+        self::assertSame('{"1":"b"}', json_encode(Json::map(['1' => 'b'])));
+    }
+
+    public function testEncodesOnlyArraysAsObjects(): void
+    {
+        self::assertSame('{}', json_encode(Json::object([])));
+        self::assertSame('{"0":"a"}', json_encode(Json::object(['0' => 'a'])));
+        self::assertSame('{"a":[]}', json_encode(Json::object(['a' => []])));
+        self::assertSame('{"a":1}', Json::object('{"a":1}'));
+        self::assertNull(Json::object(null));
+    }
 }

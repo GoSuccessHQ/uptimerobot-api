@@ -39,7 +39,9 @@ final class Json
     }
 
     /**
-     * Encode a map so that an empty one is sent as `{}` rather than `[]`.
+     * Encode a map so that it is sent as a JSON object whatever its keys are.
+     * json_encode() writes an array without keys as `[]` rather than `{}`, and
+     * one with the keys 0 to n-1, which PHP also makes of "0", as a list.
      *
      * @template T
      *
@@ -49,6 +51,15 @@ final class Json
      */
     public static function map(array $map): array|stdClass
     {
-        return $map === [] ? new stdClass() : $map;
+        return array_is_list($map) ? (object) $map : $map;
+    }
+
+    /**
+     * Encode a value that may be an object, given as an array, or anything else
+     * but a list, e.g. a string.
+     */
+    public static function object(mixed $value): mixed
+    {
+        return \is_array($value) ? self::map($value) : $value;
     }
 }

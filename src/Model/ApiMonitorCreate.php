@@ -165,7 +165,7 @@ final readonly class ApiMonitorCreate implements MonitorCreate
         }
 
         if (!$this->postValueData instanceof Undefined) {
-            $data['postValueData'] = $this->postValueData;
+            $data['postValueData'] = Json::object($this->postValueData);
         }
 
         if (!$this->postValueType instanceof Undefined) {
