@@ -1164,6 +1164,10 @@ the wrapped `CurlHttpClient` above uses the options of the client.
 
 The built-in cURL transport keeps connections alive and, on PHP 8.5, shares
 DNS, connection and TLS session caches across the requests of a PHP worker.
+Only `GET` requests reuse a connection. Every other request opens a new one:
+libcurl sends a request again on its own if a reused connection is lost before
+the answer, which could create a monitor twice. If your own transport builds on
+libcurl, prevent that as well, e.g. with `CURLOPT_FRESH_CONNECT`.
 
 ## API quirks
 

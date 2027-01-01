@@ -15,7 +15,9 @@ use SensitiveParameter;
  * Has no Composer dependencies; only requires `ext-curl`. One instance reuses a
  * single cURL handle, so connections stay alive across requests. On PHP 8.5+ it
  * additionally shares DNS, connection and TLS session caches across requests of
- * the same worker process through a persistent share handle.
+ * the same worker process through a persistent share handle. Only reads (GET)
+ * reuse a connection; every write opens a new one, because libcurl may send a
+ * request twice when a reused connection is lost.
  */
 final class CurlHttpClient implements HttpClient
 {
@@ -102,6 +104,13 @@ final class CurlHttpClient implements HttpClient
             // No total limit, but never hang on a dead connection.
             $options[\CURLOPT_LOW_SPEED_LIMIT] = 1;
             $options[\CURLOPT_LOW_SPEED_TIME] = self::STALL_SECONDS;
+        }
+
+        if ($request->method !== Method::Get) {
+            // libcurl sends a request again on its own if a reused connection is
+            // lost before the answer, although the server may have processed it.
+            // It never does so on a new connection, so no write is duplicated.
+            $options[\CURLOPT_FRESH_CONNECT] = true;
         }
 
         $this->applyBody($request, $options);

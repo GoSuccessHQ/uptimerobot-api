@@ -140,6 +140,75 @@ final class CurlHttpClientTest extends TestCase
         self::assertArrayNotHasKey('content-type', $echo['headers']);
     }
 
+    /**
+     * libcurl sends a request again on its own if a reused connection is lost
+     * before the answer, which must not happen to a write.
+     */
+    #[DataProvider('writes')]
+    public function testSendsAWriteOnceWhenTheConnectionIsLost(Method $method, bool $persistentConnections): void
+    {
+        $server = new LocalServer(keepAlive: true);
+        $client = new CurlHttpClient(persistentConnections: $persistentConnections);
+        // Leaves an open connection behind.
+        $client->send(new Request(Method::Get, "{$server->baseUri}/warm-up"));
+
+        try {
+            $client->send(new Request($method, "{$server->baseUri}/lost", body: '{}'));
+            self::fail('Expected a TransportException.');
+        } catch (TransportException) {
+            $writes = array_filter($this->log($client, $server), static fn(array $entry): bool => $entry[0] !== 'GET');
+            self::assertCount(1, $writes);
+        } finally {
+            $server->stop();
+        }
+    }
+
+    /**
+     * @return iterable<string, array{Method, bool}>
+     */
+    public static function writes(): iterable
+    {
+        foreach ([Method::Post, Method::Patch, Method::Put, Method::Delete] as $method) {
+            yield "{$method->value}, shared connections" => [$method, true];
+            yield "{$method->value}, own connections" => [$method, false];
+        }
+    }
+
+    public function testADeleteWhoseAnswerIsLostSucceeds(): void
+    {
+        $server = new LocalServer(keepAlive: true);
+        $client = new CurlHttpClient();
+        $connection = new Connection($server->baseUri, 'secret-key', new ClientOptions(), $client, new NullRateLimiter(), new FakeClock(1_800_000_000.0));
+
+        try {
+            $connection->send(Method::Get, 'warm-up');
+
+            self::assertSame(204, $connection->send(Method::Delete, 'lost')->statusCode);
+        } finally {
+            $server->stop();
+        }
+    }
+
+    public function testReadsReuseTheConnection(): void
+    {
+        $server = new LocalServer(keepAlive: true);
+        $client = new CurlHttpClient(persistentConnections: false);
+
+        try {
+            foreach ([Method::Get, Method::Get, Method::Post, Method::Get] as $method) {
+                $client->send(new Request($method, "{$server->baseUri}/"));
+            }
+
+            $connections = array_column($this->log($client, $server), 2);
+            self::assertCount(4, $connections);
+            self::assertSame($connections[0], $connections[1]);
+            self::assertNotSame($connections[1], $connections[2]);
+            self::assertContains($connections[3], [$connections[0], $connections[2]]);
+        } finally {
+            $server->stop();
+        }
+    }
+
     public function testWorksBehindAConnection(): void
     {
         self::assertNotNull(self::$server);
@@ -240,6 +309,27 @@ final class CurlHttpClientTest extends TestCase
         self::assertInstanceOf(TransportException::class, $e);
         self::assertInstanceOf(SensitiveParameterValue::class, $e->getTrace()[0]['args'][0] ?? null);
         self::assertStringNotContainsString('secret-key', ExceptionTrace::arguments($e));
+    }
+
+    /**
+     * The requests the keep-alive server received: method, path and connection.
+     *
+     * @return list<array{string, string, int}>
+     */
+    private function log(CurlHttpClient $client, LocalServer $server): array
+    {
+        $log = [];
+
+        foreach ($this->decode($client->send(new Request(Method::Get, "{$server->baseUri}/log"))) as $entry) {
+            self::assertIsArray($entry);
+            [$method, $path, $connection] = $entry;
+            self::assertIsString($method);
+            self::assertIsString($path);
+            self::assertIsInt($connection);
+            $log[] = [$method, $path, $connection];
+        }
+
+        return $log;
     }
 
     /**

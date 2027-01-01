@@ -26,6 +26,10 @@ interface HttpClient
      * - return the response headers with lower-cased names;
      * - not follow redirects, so the API key is never sent to another host.
      *
+     * An HTTP stack may send a request again on its own, as libcurl does when a
+     * reused connection is lost before the answer. Prevent that for writes, e.g.
+     * with a new connection, or a resource may be created twice.
+     *
      * The request carries the API key in its `Authorization` header. Mark the
      * parameter `#[SensitiveParameter]` in an implementation as well (PHP does
      * not inherit the attribute), so that a stack trace with arguments never
