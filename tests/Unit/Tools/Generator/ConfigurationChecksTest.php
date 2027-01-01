@@ -13,6 +13,7 @@ use GoSuccess\UptimeRobot\Tools\Generator\PhpType;
 use GoSuccess\UptimeRobot\Tools\Generator\Registry;
 use GoSuccess\UptimeRobot\Tools\Generator\ResourceBuilder;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Throwable;
@@ -67,6 +68,52 @@ final class ConfigurationChecksTest extends TestCase
             ['ThingDto' => self::object(['status' => ['type' => 'string', 'enum' => ['UP', 'DOWN']], 'other' => ['type' => 'string', 'enum' => ['UP']]])],
             ['enums' => ['ThingDto.*' => 'ThingStatus']],
         );
+    }
+
+    public function testSharesAModelBetweenCopiesThatDifferInAnnotations(): void
+    {
+        $update = ['type' => 'object', 'properties' => ['description' => ['type' => 'string'], 'title' => ['type' => 'string']]];
+        $annotated = ['type' => 'object', 'description' => 'An update.', 'title' => 'Update', 'properties' => [
+            'description' => ['type' => 'string', 'description' => 'What happened.', 'example' => 'Resolved.'],
+            'title' => ['type' => 'string', 'title' => 'Title'],
+        ]];
+
+        $analysis = $this->analyze(['ThingDto' => self::object(['first' => $update, 'second' => $annotated])], ['schemas' => ['ThingDto.first' => 'Update', 'ThingDto.second' => 'Update']]);
+
+        self::assertCount(2, $analysis->registry->models);
+    }
+
+    /**
+     * @param array<string, mixed> $properties
+     */
+    #[DataProvider('changedFields')]
+    public function testRejectsSharingAModelBetweenCopiesThatDifferInAField(array $properties): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('ThingDto.second and ThingDto.first both map to GoSuccess\\UptimeRobot\\Tests\\Fixture\\Unused\\Model\\Update but differ.');
+
+        $this->analyze(
+            ['ThingDto' => self::object([
+                'first' => ['type' => 'object', 'properties' => ['description' => ['type' => 'string']]],
+                'second' => ['type' => 'object', 'properties' => $properties],
+            ])],
+            ['schemas' => ['ThingDto.first' => 'Update', 'ThingDto.second' => 'Update']],
+        );
+    }
+
+    /**
+     * Fields called like an annotation of the specification.
+     *
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function changedFields(): iterable
+    {
+        $text = ['type' => 'string'];
+
+        yield 'new title' => [['description' => $text, 'title' => $text]];
+        yield 'new example' => [['description' => $text, 'example' => $text]];
+        yield 'nullable description' => [['description' => [...$text, 'nullable' => true]]];
+        yield 'title instead of description' => [['title' => $text]];
     }
 
     public function testRequiresNamesForTheCasesOfIntegerEnums(): void
