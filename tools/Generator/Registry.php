@@ -773,17 +773,31 @@ final class Registry
      */
     private static function signature(Schema $schema): string
     {
-        $strip = static function (mixed $node) use (&$strip): mixed {
-            if (!\is_array($node)) {
-                return $node;
-            }
+        return (string) json_encode(self::withoutAnnotations($schema->node));
+    }
 
+    /**
+     * A schema without the annotations of itself and of the schemas in it. The
+     * keys of "properties" are names of fields, which may be called like an
+     * annotation, e.g. "description".
+     */
+    private static function withoutAnnotations(mixed $node, bool $named = false): mixed
+    {
+        if (!\is_array($node)) {
+            return $node;
+        }
+
+        if (!$named) {
             unset($node['description'], $node['example'], $node['title']);
+        }
 
-            return array_map($strip, $node);
-        };
+        $result = [];
 
-        return (string) json_encode($strip($schema->node));
+        foreach ($node as $key => $value) {
+            $result[$key] = self::withoutAnnotations($value, !$named && $key === 'properties');
+        }
+
+        return $result;
     }
 
     /**
