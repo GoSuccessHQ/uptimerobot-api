@@ -1192,8 +1192,6 @@ API. The deviations you are most likely to meet, verified live unless noted:
   `AlertContact::$type` as well.
 - **Four contact lists** that list different contacts (see
   [Alert contacts](#alert-contacts)).
-- **The activity log has one page**: the API reports a `nextLink` but ignores
-  its cursor.
 - **Status page design values** are lower-case (`light`, `logo_on_left`),
   unlike the specification's `Light` and `LogoOnLeft`; checked with the
   validator.
