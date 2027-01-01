@@ -530,7 +530,7 @@ final class ConnectionTest extends TestCase
             $this->connection($http, new ClientOptions(maxRetries: 0))->json(Method::Get, 'monitors/1', ['name' => 'secret']);
             self::fail('Expected an exception.');
         } catch (ApiException $e) {
-            self::assertInstanceOf($expected, $e);
+            self::assertSame($expected, $e::class);
             self::assertSame($status, $e->statusCode);
             self::assertSame($status, $e->getCode());
             self::assertSame('000-004', $e->errorCode);
