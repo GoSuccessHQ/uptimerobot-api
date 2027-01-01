@@ -6,6 +6,7 @@ namespace GoSuccess\UptimeRobot\Tests\Unit\Resource;
 
 use DateTimeImmutable;
 use GoSuccess\UptimeRobot\Enum\AlertDeliveryStatus;
+use GoSuccess\UptimeRobot\Enum\AssertionComparison;
 use GoSuccess\UptimeRobot\Enum\HttpAuthType;
 use GoSuccess\UptimeRobot\Enum\HttpMethod;
 use GoSuccess\UptimeRobot\Enum\IpVersion;
@@ -30,6 +31,7 @@ use GoSuccess\UptimeRobot\Exception\BadRequestException;
 use GoSuccess\UptimeRobot\Exception\ConflictException;
 use GoSuccess\UptimeRobot\Exception\NotFoundException;
 use GoSuccess\UptimeRobot\Http\Response;
+use GoSuccess\UptimeRobot\Model\ApiAssertionCheck;
 use GoSuccess\UptimeRobot\Model\HttpMonitorConfig;
 use GoSuccess\UptimeRobot\Model\KeywordMonitorCreate;
 use GoSuccess\UptimeRobot\Model\MonitorConfigUpdate;
@@ -192,6 +194,46 @@ final class MonitorResourceTest extends TestCase
         yield 'port alert condition' => [new MonitorUpdate(portAlertCondition: MonitorPortAlertCondition::Open), '{"portAlertCondition":"OPEN"}'];
 
         yield 'nothing' => [new MonitorUpdate(), '{}'];
+    }
+
+    public function testSendsTheAssertionsItReadBackUnchanged(): void
+    {
+        $assertions = '{"logic":"AND","checks":['
+            . '{"property":"$.errors","comparison":"equals","target":{}},'
+            . '{"property":"$.list","comparison":"equals","target":[]},'
+            . '{"property":"$.map","comparison":"equals","target":{"0":"a"}},'
+            . '{"property":"$.nested","comparison":"contains","target":{"a":{},"b":[{}],"c":[]}},'
+            . '{"property":"$.status","comparison":"equals","target":"ok"},'
+            . '{"property":"$.null","comparison":"equals","target":null},'
+            . '{"property":"$.missing","comparison":"is_null"}]}';
+        $http = new MockHttpClient(new Response(200, '{"id":1,"customFields":{},"config":{"apiAssertions":' . $assertions . '}}'), new Response(200, '{}'));
+        $monitors = self::client($http)->monitors;
+
+        $read = $monitors->get(1)->config?->apiAssertions;
+        self::assertNotNull($read);
+        $monitors->update(1, new MonitorUpdate(config: new MonitorConfigUpdate(apiAssertions: $read)));
+
+        self::assertSame('{"config":{"apiAssertions":' . $assertions . '}}', $http->requests[1]->body);
+        // Objects read as arrays, as everywhere else.
+        self::assertSame(
+            [[], [], ['a'], ['a' => [], 'b' => [[]], 'c' => []], 'ok', null, null],
+            array_map(static fn(ApiAssertionCheck $check): mixed => $check->target, $read->checks),
+        );
+    }
+
+    public function testSendsAnAssertionSerializedWithoutItsPayload(): void
+    {
+        $check = new ApiAssertionCheck('$.status', AssertionComparison::Equals, 'ok');
+        // As releases before the private property wrote it, e.g. into a cache.
+        $payload = 's:' . \strlen("\0" . ApiAssertionCheck::class . "\0targetPayload") . ":\"\0" . ApiAssertionCheck::class . "\0targetPayload\";s:2:\"ok\";";
+        $current = serialize($check);
+        $old = str_replace([$payload, '":5:{'], ['', '":4:{'], $current);
+        self::assertSame(\strlen($current) - \strlen($payload), \strlen($old));
+
+        $restored = unserialize($old);
+
+        self::assertInstanceOf(ApiAssertionCheck::class, $restored);
+        self::assertSame($check->toArray(), $restored->toArray());
     }
 
     public function testSendsMapsAsObjectsWhateverTheirKeysAre(): void

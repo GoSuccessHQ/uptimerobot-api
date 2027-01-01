@@ -9,6 +9,7 @@ use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
+use stdClass;
 
 /**
  * Type-safe conversion of loosely typed JSON values into PHP types, used by the
@@ -162,7 +163,9 @@ final class Cast
      */
     public static function model(string $model, mixed $value): ?ResponseModel
     {
-        return \is_array($value) ? $model::fromArray($value) : null;
+        $data = self::data($value);
+
+        return $data === null ? null : $model::fromArray($data);
     }
 
     /**
@@ -179,14 +182,16 @@ final class Cast
      */
     public static function union(mixed $value, string $discriminator, array $variants, string $fallback): ?ResponseModel
     {
-        if (!\is_array($value)) {
+        $data = self::data($value);
+
+        if ($data === null) {
             return null;
         }
 
-        $tag = $value[$discriminator] ?? null;
+        $tag = $data[$discriminator] ?? null;
         $model = \is_int($tag) || \is_string($tag) ? ($variants[$tag] ?? $fallback) : $fallback;
 
-        return $model::fromArray($value);
+        return $model::fromArray($data);
     }
 
     /**
@@ -196,7 +201,32 @@ final class Cast
      */
     public static function object(mixed $value): ?array
     {
-        return \is_array($value) ? $value : null;
+        $data = self::data($value);
+
+        return $data === null ? null : array_map(self::mixed(...), $data);
+    }
+
+    /**
+     * Any JSON value, with every object in it as an array.
+     */
+    public static function mixed(mixed $value): mixed
+    {
+        return self::object($value) ?? $value;
+    }
+
+    /**
+     * The entries of a JSON object or array, which is a stdClass where
+     * {@see Json::decode()} keeps an object apart from a list.
+     *
+     * @return array<array-key, mixed>|null
+     */
+    public static function data(mixed $value): ?array
+    {
+        return match (true) {
+            \is_array($value) => $value,
+            $value instanceof stdClass => (array) $value,
+            default => null,
+        };
     }
 
     /**
@@ -208,15 +238,13 @@ final class Cast
      */
     public static function modelList(string $model, mixed $value): array
     {
-        if (!\is_array($value)) {
-            return [];
-        }
-
         $list = [];
 
-        foreach ($value as $item) {
-            if (\is_array($item)) {
-                $list[] = $model::fromArray($item);
+        foreach (self::data($value) ?? [] as $item) {
+            $data = self::data($item);
+
+            if ($data !== null) {
+                $list[] = $model::fromArray($data);
             }
         }
 
@@ -232,13 +260,9 @@ final class Cast
      */
     public static function listOf(mixed $value, Closure $item): array
     {
-        if (!\is_array($value)) {
-            return [];
-        }
-
         $list = [];
 
-        foreach ($value as $element) {
+        foreach (self::data($value) ?? [] as $element) {
             $converted = $item($element);
 
             if ($converted !== null) {
@@ -260,13 +284,9 @@ final class Cast
      */
     public static function mapOf(mixed $value, Closure $item): array
     {
-        if (!\is_array($value)) {
-            return [];
-        }
-
         $map = [];
 
-        foreach ($value as $key => $element) {
+        foreach (self::data($value) ?? [] as $key => $element) {
             $converted = $item($element);
 
             if ($converted !== null) {

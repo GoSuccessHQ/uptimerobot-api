@@ -22,6 +22,9 @@ final readonly class ApiAssertionCheck implements RequestModel, ResponseModel
      */
     public mixed $target;
 
+    /** What is sent for $target: {} and [] both read as an empty array. */
+    private mixed $targetPayload;
+
     /**
      * Payload keys the caller provided; toArray() sends exactly these.
      *
@@ -36,7 +39,8 @@ final readonly class ApiAssertionCheck implements RequestModel, ResponseModel
     ) {
         $this->property = $property instanceof Undefined ? '' : $property;
         $this->comparison = $comparison instanceof Undefined ? null : $comparison;
-        $this->target = $target instanceof Undefined ? null : $target;
+        $this->targetPayload = $target instanceof ReceivedValue ? $target->payload : $target;
+        $this->target = $target instanceof Undefined ? null : ($target instanceof ReceivedValue ? $target->value : $target);
         $this->provided = array_filter([
             'property' => !$property instanceof Undefined,
             'comparison' => !$comparison instanceof Undefined,
@@ -49,7 +53,7 @@ final readonly class ApiAssertionCheck implements RequestModel, ResponseModel
         return new self(
             property: Cast::string($data['property'] ?? null) ?? Undefined::Value,
             comparison: Cast::stringEnum(AssertionComparison::class, $data['comparison'] ?? null) ?? Undefined::Value,
-            target: \array_key_exists('target', $data) ? $data['target'] : Undefined::Value,
+            target: \array_key_exists('target', $data) ? new ReceivedValue($data['target']) : Undefined::Value,
         );
     }
 
@@ -66,7 +70,7 @@ final readonly class ApiAssertionCheck implements RequestModel, ResponseModel
         }
 
         if (isset($this->provided['target'])) {
-            $data['target'] = $this->target;
+            $data['target'] = $this->targetPayload ?? $this->target;
         }
 
         return $data;

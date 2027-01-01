@@ -9,6 +9,7 @@ use DateTimeInterface;
 use GoSuccess\UptimeRobot\Exception\SerializationException;
 use GoSuccess\UptimeRobot\Http\Connection;
 use GoSuccess\UptimeRobot\Http\Query;
+use GoSuccess\UptimeRobot\Model\Cast;
 use GoSuccess\UptimeRobot\Model\ResponseModel;
 use InvalidArgumentException;
 
@@ -65,13 +66,15 @@ abstract class AbstractResource
      */
     protected static function toModel(string $model, mixed $data): ResponseModel
     {
-        if (!\is_array($data)) {
+        $object = Cast::data($data);
+
+        if ($object === null) {
             $type = get_debug_type($data);
 
             throw new SerializationException("Expected a JSON object for {$model}, got {$type}.");
         }
 
-        return $model::fromArray($data);
+        return $model::fromArray($object);
     }
 
     /**

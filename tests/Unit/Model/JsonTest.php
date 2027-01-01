@@ -7,6 +7,7 @@ namespace GoSuccess\UptimeRobot\Tests\Unit\Model;
 use DateTime;
 use DateTimeImmutable;
 use GoSuccess\UptimeRobot\Model\Json;
+use JsonException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -52,5 +53,24 @@ final class JsonTest extends TestCase
         self::assertSame('{"a":[]}', json_encode(Json::object(['a' => []])));
         self::assertSame('{"a":1}', Json::object('{"a":1}'));
         self::assertNull(Json::object(null));
+    }
+
+    public function testDecodesObjectsAsArraysUnlessTheyWouldReadAsLists(): void
+    {
+        self::assertSame(['a' => ['b' => [1, 'c']], 'd' => []], Json::decode('{"a":{"b":[1,"c"]},"d":[]}'));
+        self::assertEquals(['a' => new stdClass(), 'b' => [(object) ['x'], ['1' => 'y']]], Json::decode('{"a":{ },"b":[{"0":"x"},{"1":"y"}]}'));
+        // The document itself is an array in any case.
+        self::assertSame([], Json::decode('{}'));
+        self::assertSame(['x'], Json::decode('{"0":"x"}'));
+        self::assertSame(['id' => '12345678901234567890', 'a' => '{}'], Json::decode('{"id":12345678901234567890,"a":"{}"}'));
+        self::assertSame(["\0a" => [], 'b' => 1], Json::decode('{"\u0000a":{},"b":1}'));
+        self::assertNull(Json::decode('null'));
+    }
+
+    public function testRejectsInvalidJson(): void
+    {
+        $this->expectException(JsonException::class);
+
+        Json::decode('{"a":{}');
     }
 }

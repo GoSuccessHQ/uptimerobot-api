@@ -79,7 +79,7 @@ final class UnionWriter
         $first = $this->firstVariant($union);
 
         $parameters = "        public ?{$union->backing} \${$property} = null,\n        public array \$data = [],\n";
-        $arguments = "            {$property}: {$cast}::{$union->backing}(\$data['{$key}'] ?? null),\n            data: \$data,\n";
+        $arguments = "            {$property}: {$cast}::{$union->backing}(\$data['{$key}'] ?? null),\n            data: {$cast}::object(\$data) ?? [],\n";
         $shared = $this->registry->sharedProperties($union);
 
         foreach ($shared as $sharedProperty) {
